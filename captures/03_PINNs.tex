@@ -1,0 +1,640 @@
+\chapter{Physics Informed Neural Networks (PINNs)}
+\label{cha:3}
+Der methodische Einsatz der PINNs zum Lösen der pDGL'n wurde etwa 2017 von Raissi et al. in \cite{raissi2017physicsI} vorgestellt. Die grundlegende Idee der PINNs beruht auf zwei wesentlichen Aspekten, einerseits auf der Fähigkeit neuronaler Netze, als universelle Funktionsapproximatoren zu wirken, und andererseits auf dem Einsatz von automatischem Differenzieren\footnote{\label{foot:3.1} Der Unterschied zwischen dem \textit{automatischen Differenzieren} (AD) bei neuronalen Netzen und dem \href{https://en.wikipedia.org/wiki/Automatic_differentiation}{\textit{algorithmischen Differenzieren}} (Algorithmic Differentiation) liegt nicht im Prinzip, sondern im Kontext und der konkreten Implementierung. Beide beruhen auf denselben mathematischen Grundlagen – aber sie unterscheiden sich in ihrer Anwendung und Optimierung.} während des Trainingsprozesses. Das Letztere ist eher der technische Aspekt, der bei der Implementierung des Gradientenabstiegsverfahrens für NNs entsteht. Das Innovationspotenzial des Ansatzes der PINNs heben die Autoren von \cite{raissi2017physicsI} wie folgt hervor:
+
+\begin{center}
+    \textit{This simple yet powerful construction allows us to tackle a wide range of problems in computational science and
+    introduces a potentially disruptive technology leading to the development of new data-eﬃcient and physics-informed learning machines, new classes of numerical solvers for partial diﬀerential equations, as well as new data-driven approaches for model inversion and systems identiﬁcation.}       
+\end{center}
+
+Wie diese Aspekte nun tatsächlich zur Sache beitragen, soll eine formale Darlegung der dahinterstehenden Ideen des statistischen Lernens zumindest skizzenhaft im Folgendem angedeutet werden.
+
+\section{Statistisches Lernen}
+\label{cha:3.1}
+
+In der \textit{statistischen Entscheidungstheorie} versucht man das \textit{Risiko} $R$ einer \textit{Entscheidungsregel} $f$ so zu minimieren, dass die zugrunde liegende Verteilung $\mathbb{P}^{(X,Y)}$ der Daten $X, Y \in (\Omega, \mathcal{A}, \mathbb{P})$ möglichst gut approximiert wird. Diese Art des statistischen Lernens wird auch \textit{supervised learning} genannt. \\
+
+In den meisten Anwendungsfällen liegen die Daten in Form von Beobachtungen oder Messungen vor, es sind die sogenannten, womöglich fehlerbehafteten und unvollständigen Trainingsdaten $T_n = \{(x_i, y_i) | x_i \in \mathcal{X} \subset X(\Omega), y_i \in \mathcal{Y} \subset Y(\Omega), i = 1, ..., n \}$. Aufgrund dieser Unvollkommenheit ist die Kenntnis von exaktem $\mathbb{P}^{(X,Y)}$ und $f$ unmöglich. Das Ziel ist nun einen \textit{Algorithmus} (nach \cite[S. 7]{Richter19}) $\hat{f}$ basierend auf gegebenen Trainingsdaten zu finden, also
+
+\begin{Definition}
+	\textbf{Algorithmus} \\
+    Sei $(\Omega, \mathcal{A}, \mathbb{P})$ ein Wahrscheinlichkeitsraum, $X: \Omega \rightarrow \mathcal{X}, \ Y: \Omega \rightarrow \mathcal{Y}$ die Zufallsvariablen und $T_n$ Trainingsdaten. Dann heißt eine \textit{messbare} Abbildung $\hat{f}_n: Q \times \mathcal{X} \rightarrow \mathcal{Y}$ \textbf{Algorithmus}, falls es eine messbare Abbildung $A: (\mathcal{X} \times \mathcal{Y})^n \times \mathcal{X} \rightarrow \mathcal{Y}$ gibt, so dass für alle $q \in Q, \ x \in \mathcal{X}$ gilt
+    \begin{align}
+        \hat{f}_n(q, x) = A(T_n(q), x).
+    \end{align}
+    Dabei ist $q \in \Omega$ eine bestimmte Realisierung von $\hat{f}_n$ zu gegebenen Daten $T_n$.
+	\label{def:8}
+\end{Definition}
+
+Das eingangs erwähnte Risiko $R$ von $f$ wird als Erwartungswert der \textit{Verlustfunktion} $\mathcal{L}: \mathcal{Y} \times \mathcal{Y} \rightarrow \R_{+}$ definiert, also:
+
+\begin{Definition}
+    Sei $(X, Y)$ eine Stichprobe aus einer unbekannten Verteilung $\mathbb{P}^{(X,Y)}$. Das Risiko einer Entscheidungsregel ist dann gegeben durch:
+    \begin{align}
+        %R(f) = \mathbb{E}_{(x, y) \sim P}[\mathcal{L}(y, f(x))].
+        R(f) = \mathbb{E}[\mathcal{L}(Y, f(X))]
+        \label{equa:3.2}
+    \end{align}  
+    \label{def:9}
+\end{Definition}
+
+Mit der gleichen Argumentation, dass die wahre Verteilung $\mathbb{P}^{(X,Y)}$ unbekannt ist, kann (\ref{equa:3.2}) nicht direkt berechnet werden. So wird das Risiko durch das \textit{empirische} Risiko approximiert
+
+\begin{align}
+    R_n(f) = \frac{1}{n} \sum_{i=1}^n L(y_i, \hat{f}_n(x_i)).    
+\end{align}
+
+wobei $(x_i, y_i) \in T_n$ die (beobachteten) Trainingsdaten sind. 
+
+\begin{Bemerkung}
+    Es kann gezeigt werden \cite[Bem. 1.17]{Richter19}, dass aufgrund des Gesetzes der großen Zahlen gilt: $ \ R_n(f) \rightarrow R(f)$ für $n \rightarrow \infty$.
+\end{Bemerkung}
+
+Mit obigen Annahmen ist es klar, dass Die Zielsetzung des statistischen Lernens darin besteht, den Algorithmus $\hat{f}_n$ so zu bestimmen, dass das Risiko $R$ durch die Verlustfunktion $L$ minimiert wird, dass also gilt
+
+\begin{align}
+    \hat{f}_n = \arg \min_{f \in \mathcal{F}} R_n(f).   
+    \label{equa:3.3.4}
+\end{align}
+
+Wobei hier $\mathcal{F} = \{f:\mathcal{X} \rightarrow \mathcal{Y}\}$ eine eine Menge von Funktionen mit beschränkter Komplexität ist. Es ist auch naheliegend zu sagen, dass $\hat{f}_n$ ein Element von $\mathcal{F}$ auswählt. \\
+
+\begin{Bemerkung}
+    Das oberste Ziel des statistischen Lernens ist, dass das Modell $\hat{f}_n$ generalisierbar ist, d. h., es kann auf neue, unbekannte Daten angewendet werden.    
+    \label{bem:6}
+\end{Bemerkung}
+
+Die Bemerkung \ref{bem:6} lässt anmuten, dass die Generalisierbarkeit von $\hat{f}_n$ noch überprüft werden muss. Wenn das Verfahren (\ref{equa:3.3.4}) passiert ist, bedarf es noch sogenannter \textit{Validierungsdaten} $T_{m} \neq T_{n}$ \footnote{Streng formal wäre es besser zu sagen, dass $T_m$ und $T_n$ unabhängige Stichproben aus $\mathbb{P}$ sind.}, um die Güte der Generalisierung festzustellen. Prinzipiell wird hier das empirische Risiko $R_{m}$ auf den Validierungsdaten berechnet. In der Praxis des supervised ML werden die Beobachtungsdaten $T_{B}$ in zwei Teile aufgeteilt, so dass $T_{B} = T_{n} \cup T_{m}$ gilt. Die Phase in der (\ref{equa:3.3.4}) gelöst wird heißt \textit{Trainingsphase}, und die wo $R_{m}$ bestimmt wird heißt \textit{Testphase}.\\
+
+Sogenannter \textit{Predictor} $\hat{f}_n$ kann auf unterschiedliche Weisen gefunden werden. Es gibt lineare, sowie nicht lineare Ansätze. Ein klassisches Beispiel eines linearen Modells wäre eben \textit{lineare Regression}. Eine nicht lineare Modellierung im Bezug auf statistische Lerntheorie stellen die \textit{neuronale Netze} dar. Aus dem Kontext der vorliegenden Arbeit sollen diese im Folgenden genauer betrachtet werden.
+
+\subsection{Nichtlineare Modelle und neuronale Netze}
+
+Ein neuronales Netz lässt sich als eine Funktion auffassen, die durch eine Verknüpfung von linearen Transformationen und nichtlinearen Aktivierungsfunktionen konstruiert wird. Diese Funktion hängt von einer im Allgemeine sehr großen Menge von geeignet zu wählenden Parametern ab. Ein mehrschichtiges NN (\textit{Multilayer Perceptron MLP}) kann folgendermaßen definiert werden \cite[S. 224]{Richter19}:
+
+\begin{Definition}
+    Ein \textbf{neuronales Netzwerk (NN)} mit der Netzwerkarchitektur $(L,p)$, wobei $L \in \N_0, \ p = (p_0, ..., p_{L+1})^T \in \N^{L+2}$ und Aktivierungsfunktion 
+    $\sigma: \R \rightarrow \R$ ist eine Funktion $g: \R^{p_0} \rightarrow \R^{p_{L+1}}$ mit
+    \begin{align}
+        g(x) = W^{(L+1)} \cdot \sigma\big(W^{(L)} \sigma(W^{(L-1)} \dots \sigma(W^{(1)} x + b^{(1)}) \dots + b^{(L-1)}) + b^{(L)}\big).
+        \label{equa:3.5}
+    \end{align}    
+    Dabei bezeichnen $W^{(l)} \in \R^l \times \R^l,  \ l = 1, ..., L+1$ die Gewichtsmatrizen und $b^{(l)} \in \R^{p_l}$ die Verschiebungsvektoren. Die Netzwerkarchitektur bezieht sich auf $L$, die Anzahl der \textit{hidden layer} und $p_k$ die Breite des \textit{width} Vektors \footnote{Auch Breite des Layers genannt.}, mit $k = 1, ..., L$. 
+\end{Definition}
+
+Die schon erwähnte Eigenschaft eines NN's, ist die der universellen Approximation. Dazu existiert eine Reihe von Arbeiten die zeigen, dass die Netzwerkarchitektur und eine nicht lineare und nicht \textit{polynomiale} Aktivierungsfunktion ein NN als universellen Approximator fungieren lassen. Beispielsweise wurde schon 1989 in \cite{Cybenko1989} gezeigt, dass bereits ein einlagiges NN ein universeller Approximator ist. Diese Untersuchungen erstrecken sich bis in die heutige Zeit, wobei ein Trend zu vermerken ist. Die Untersuchungen an der Breite mit fester Tiefe hielten etwa bis in die 2000-er Jahre an. Danach kamen vermehrt die Untersuchungen der tiefen Netzwerke auf, wie etwa \cite{lu2017} oder \cite{Cai24} es zeigen. \\
+
+Für die Übersichtlichkeit soll hier der Satz der universellen Approximation aus \cite{Cybenko1989} wiedergegeben werden und sein Bezug auf die Approximation einer stetigen Funktion hergestellt werden. 
+
+\begin{theorem}
+    Sei $I \subset \R$ kompakt, $\sigma : \R \rightarrow \R$ ist eine stetige Aktivierungsfunktion, dann liegt die endliche Summe 
+    \begin{align}
+        G(x) = \sum \limits_{j=0}^{N} \alpha_j \sigma(w_j x + bj)
+        \label{equa:3.6}
+    \end{align}
+    dicht in $C(I)$, also gilt
+    \begin{align}
+        \forall f \in C(I): \exists \ \varepsilon > 0 : \forall x \in I : |G(x) - f(x)| < \varepsilon.
+        \label{equa:3.7}
+    \end{align}
+\end{theorem}
+
+Wobei die Gleichung (\ref{equa:3.6}) ein einlagiges NN mit $N$ Neuronen abbildet. In der referenzierten Arbeit konnte gezeigt werden, dass für eine sigmoide Aktivierungsfunktion $\sigma$ ein einlagiges NN eine beliebige Funktion $f \in C(I)$ im Sinne einer Supremumsnorm approximieren kann (Gl. \ref{equa:3.7}). Prinzipiell ist es eine Superposition nicht linearer Funktionen und strukturell ähnelt es einer Reihendarstellung von Funktionen mit einer Taylor\footnote{Brook Taylor, 1685-1731}- oder Fourier\footnote{Joseph Fourier, 1768-1830}-Reihe, die auch unter Anderen zu den universellen Approximatoren gezählt werden können.\\
+    
+Der zweite wichtige Aspekt der mit den NNs mitgeliefert wird, ist der des Automatischen-Differenzierens (AutoDiff). Diese Fähigkeit spielt in Bezug auf PINNs eine wesentliche Rolle. Angenommen, dass ein NN die Lösung $u(x, t)$ zum Problem \ref{def:2.3} liefert, so erlaubt seine technische Umsetzung, beispielsweise in TensorFlow effizient die Ableitungen, solche wie $u_x$ oder $u_t$ zu berechnen. Diese wiederum können direkt in die DGL eingesetzt werden, um das Ergebnis zu überprüfen. Im Folgendem soll es kurz skizziert werden, wie dieser Zusammenhang steht. Es bleibt nur noch hervorzuheben, dass Neuronale Netze selbst kein AutoDiff enthalten, schließlich sind es nur Funktionen. \\
+
+Neuronale Netze werden bekannterweise mit Gradientenabstiegsverfahren optimiert \cite[Kap. 7]{Richter19}. Dabei sieht der $t+1$ Iterationsschritt der Gewichtsaktualisierung wie folgt aus 
+
+\begin{align}
+	W^{(l)}_{[t+1]} = W^{(l)}_{[t]} - \lambda \nabla_{W^{(l)}_{[t]}} \mathcal{L}.
+\end{align}
+
+Der Parameter $\lambda$ wird meistens als Lernrate bezeichnet. Anschaulich ist es die Schrittweite mit der der Gradient in Richtung eines Minimums schreitet. Im gesamten Trainingsprozess ist man bestrebt die Lernrate so anzupassen, dass das Verfahren im globalen Minimum endet. \\
+
+Die Verlustfunktion $\mathcal{L}$ misst dabei den Fehler zwischen den Daten $y$ und den Outputs des Netzwerks $g(x)$ und kann beispielsweise als Mean-Squared-Error (MSE) definiert werden 
+
+\begin{align}
+	\mathcal{L}(W) = \frac{1}{n} \sum_{i=1}^{n} (y_i - g(x_i))^2 = \frac{1}{n}\|\Tilde{Y} - g(\Tilde{X})\|^2_2,  
+\end{align}
+mit $(x_i, y_i) \in T_n = \Tilde{Y} \times \Tilde{X}$ und $i = 1, ..., n$ als Trainingsdatensatz. \\
+
+Da das neuronale Netz $g(x)$ als Kompositum mehrerer Funktionen aufgefasst werden kann, also 
+
+\begin{align}
+    g(x) = a^{(L+1)} \circ a^{(L)} \circ \dots \circ a^{(1)}(x), \ \mbox{mit} \ a^{(l)}(z) = \sigma^{(l)}\left(W^{(l)} z + b^{(l)}\right),    
+\end{align}
+    
+kann der Gradient der Verlustfunktion $\mathcal{L}$ bezüglich der Gewichte $W^{(l)}$ und Ausnutzung der Kettenregel als
+
+\begin{align}
+    \nabla_{W^{(l)}} \mathcal{L} = \frac{\partial g}{\partial a^{(L+1)}} 
+    \cdot \frac{\partial a^{(L+1)}}{\partial a^{(L)}}
+    \cdot \frac{\partial a^{(L)}}{\partial a^{(L-1)}}
+    \cdot \dots
+    \cdot \frac{\partial a^{(l)}}{\partial W^{(l)}}
+\end{align}
+
+geschrieben werden. NNs lassen sich als gerichtete azyklische Graphen (DAG) effizient realisieren. In der Abbildung \ref{fig:3.1} ist DAG Struktur anschaulich verdeutlicht. Hier kann beispielsweise der Abwärtslauf, also der grüne Pfad, als Ableitung von $g(x)$ nach $x$ Verstanden werden, somit gilt
+
+\begin{align*}
+    \frac{\partial g(x)}{\partial x} = \frac{\partial g}{\partial a^{(L+1)}} 
+    \cdot \frac{\partial a^{(L+1)}}{\partial a^{(L)}}
+    \cdot \frac{\partial a^{(L)}}{\partial a^{(L-1)}}
+    \cdot \dots
+    \cdot \frac{\partial a^{(1)}}{\partial x}.    
+\end{align*}
+
+In der Praxis bedeutet dies, dass während des Vorwärtsdurchlaufs des Netzwerks die Ausgaben jedes Knotens berechnet und gespeichert werden. Anschließend werden im Rückwärtsdurchlauf (Backpropagation) die Gradienten berechnet, indem die gespeicherten Werte und die Kettenregel verwendet werden. Dies ermöglicht eine effiziente und genaue Berechnung der Gradienten. Moderne Deep-Learning-Frameworks (hier wird TensorFlow verwendet, andere sind z.B. PyTorch oder JAX) implementieren diese Konzepte, indem sie die Rechenoperationen als DAGs modellieren und AutoDiff-Mechanismen bereitstellen, die auf dieser Struktur basieren. \\
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+            node distance=0.2cm and 0.2cm,
+            every node/.style={font=\small},
+            forward/.style={->, dashed, gray},
+            backward/.style={->, dashed, gray},
+            box/.style={draw, rectangle, minimum width=1.8cm, minimum height=1cm},
+            ell/.style={draw, ellipse, minimum width=0.5cm, minimum height=0.5cm, fill=blue!5}
+          ]
+        
+          % Layer 0 (Input)
+          \node[ell] (x) at (0,0) {$x$};
+        
+          % Layer 1
+          \node[ell, right=of x, xshift=0.5cm, yshift=2cm] (a1a) {$\tiny a_1^{(1)}$};
+          \node[ell, right=of x, xshift=0.5cm] (a1b) {$\tiny a_k^{(1)}$};
+          \node[ell, right=of x, xshift=0.5cm, yshift=-2cm] (a1c) {$\tiny a_{p_1}^{(1)}$};
+
+          % Layer nn
+          \node[ell, right=of a1a, xshift=1.5cm] (n1n) {$...$};
+          \node[ell, right=of a1b, xshift=1.5cm] (n2n) {$...$};
+          \node[ell, right=of a1c, xshift=1.5cm] (n3n) {$...$};
+        
+          % Layer 3
+          \node[ell, right=of n1n, xshift=2cm] (a2a) {$\tiny a_1^{(L)}$};
+          \node[ell, right=of n2n, xshift=2cm] (a2b) {$\tiny a_m^{(L)}$};
+          \node[ell, right=of n3n, xshift=2cm] (a2c) {$\tiny a_{p_{L}}^{(L)}$};
+        
+          % Output Layer
+          \node[ell, right=of a2b, xshift=1cm] (g) {$\tiny g(x)$};
+          \node[ell, right=of a2a, xshift=2.5cm]  (L) {$\tiny \mathcal{L}$};
+        
+          % FORWARD connections
+          \draw[forward] (x) -- (a1a);
+          \draw[forward] (x) -- (a1b);
+          \draw[backward, color=YellowGreen] (a1c) -- (x);
+        
+          \foreach \i [count=\ii] in {a1a, a1b, a1c} {
+            \foreach \j [count=\jj] in {n1n, n2n, n3n} {
+              \ifnum\ii=3
+                \ifnum\jj=3
+                  \draw[backward, color=YellowGreen] (\j) -- (\i);
+                \else
+                  \draw[forward] (\i) -- (\j);
+                \fi
+              \else
+                \draw[forward] (\i) -- (\j);
+              \fi
+            }
+           }
+
+           \foreach \i [count=\ii] in {n1n, n2n, n3n} {
+            \foreach \j [count=\jj] in {a2a, a2b, a2c} {
+              \ifnum\ii=3
+                \ifnum\jj=3
+                  \draw[backward, color=YellowGreen] (\j) -- (\i);
+                \else
+                  \draw[forward] (\i) -- (\j);
+                \fi
+              \else
+                \draw[forward] (\i) -- (\j);
+              \fi
+            }
+           }
+ 
+          \foreach \i [count=\ii] in {a2a, a2b, a2c} {
+            \ifnum\ii=3
+             \draw[backward, color=YellowGreen] (g) -- (\i);
+            \else
+             \draw[forward] (\i) -- (g);
+            \fi
+          }
+          \draw[forward] (g) -- (L);
+        
+          % BACKWARD connections (example arrows with labels)
+          \draw[forward, color=Thistle] (x) -- node[above, sloped] {\scalebox{0.7}{$\sigma(w^{(1)}_{11}x + b_1)$}} (a1a);
+          \draw[forward, color=Thistle] (a1a) -- node[above] {\scalebox{0.7}{$\sigma(w^{(2)}_{11}x + b_2)$}} (n1n);
+          \draw[forward, color=Thistle] (n1n) -- node[above] {\scalebox{0.7}{$\sigma(w^{(L-1)}_{11}x + b_{L-1})$}} (a2a);
+          \draw[forward, color=Thistle] (a2a) -- node[above, sloped] {\scalebox{0.7}{${\sigma(w^{(L+1)}_{11}x + b_{L+1})}$}} (g);
+
+          \draw[backward, color=YellowGreen] (L) -- node[below, sloped] {\scalebox{0.7}{$\partial \mathcal{L}/\partial g$}} (g);
+          \draw[backward, color=YellowGreen] (g) -- node[below, sloped] {\scalebox{0.7}{$\partial g /\partial a_{p_{L}}^{(L)}$}} (a2c);
+          \draw[backward, color=YellowGreen] (a2c) -- node[below, sloped] {\scalebox{0.7}{$\partial a_{p_{L}}^{(L)} /\partial a_{p_{L-1}}^{(L-1)}$}} (n3n);
+          \draw[backward, color=YellowGreen] (n3n) -- node[below, sloped] {\scalebox{0.7}{$\partial a_{p_{2}}^{(2)}/\partial a_{p_{1}}^{(1)}$}} (a1c);
+          \draw[backward, color=YellowGreen] (a1c) -- node[below, sloped] {\scalebox{0.7}{$\partial a_{p_{1}}^{(1)}/\partial x$}} (x);
+
+    \end{tikzpicture}
+    \caption[Schematische Darstellung eines NNs als gerichteter azyklischer Graph]{Schematische Darstellung eines NNs als gerichteter azyklischer Graph (DAG: Directed Acyclic Graph). Der rosa Pfad soll den Vorwärtsdurchlauf (forward propagation) und der grüne den Abwärtsdurchlauf (back propagation) darstellen. }
+    \label{fig:3.1}
+\end{figure}
+
+Es kann also gesagt werden, dass AutoDiff ein schöner Nebeneffekt der Implementierung der Optimierungsverfahren für NNs ist. Eben dieser Effekt, den Ausgang des NNs bezüglich des Eingangs ableiten zu können ist grundlegend für den Einsatz der NNs bei der Lösung der Differentialgleichungen als PINN-Modelle. \\
+
+Auch höhere Ableitungen werden in einem \textit{persistenten} Graph möglich. Konkret ab der zweiten \textit{Iteration} im Trainingsprozess kann der Gradientenabstieg des ersten Durchlaufs gemacht werden, sprich
+
+\begin{align*}
+    \frac{\partial}{\partial x} \left(\frac{\partial g(x)}{\partial x} \right) = \frac{\partial^2 g(x)}{\partial x^2}.
+\end{align*}
+
+\begin{Bemerkung}
+    Der Begriff der \textbf{Iteration} kann hier verwirrend wirken, da man im Kontext des maschinellen Lernens eher den Begriff \textbf{Epoche} benutzt. Bedeuten soll es aber das Gleiche, nämlich die Anzahl der Schritte, bei denen die Gewichte des NN aktualisiert werden. Und zumindest im Kontext der PINNs das hier eingesetzte Framework DeepXDE benutzt die Bezeichnung Iteration anstatt Epoche. 
+\end{Bemerkung}
+
+Um neuronale Netze als PINNs verwenden zu können, müssen physikalische Gesetzmäßigkeiten sowie Rand- und Anfangsbedingungen explizit in die Verlustfunktion $\mathcal{L}$ eingebunden werden. Diese formuliert nicht nur die Diskrepanz zwischen Modellvorhersage und beobachteten Daten, sondern auch die Abweichung vom physikalischen Modell in Form von Residuen der Differentialgleichungen. Die Gewichtsanpassung des Netzes erfolgt dann, wie eben beschrieben, über Gradientenverfahren anhand von $\mathcal{L}$. \\
+
+Die Art der verwendeten Verlustfunktion legt dabei fest, ob es sich um ein \emph{supervised}, \emph{unsupervised} oder ein \emph{hybrides} Lernverfahren handelt. In klassischen \textit{supervised learning}-Szenarien besteht $\mathcal{L}$ aus einem Fehlermaß zwischen der Modellvorhersage und bekannten Ausgabewerten. Im Gegensatz dazu verwendet \textit{unsupervised learning} keine expliziten Zielgrößen, sondern orientiert sich an internen Strukturen oder Zusatzannahmen (z.\,B. Clustern, Verteilungen oder physikalischen Gleichungen). \\
+
+Die PINNs lassen sich nicht eindeutig supervised oder unsupervised ML unterordnen, sie kombinieren beide Ansätze. Einerseits wird die Vorhersage auf beobachtete Datenpunkte kalibriert (supervised), andererseits durch die Minimierung von Residuen der Differentialgleichungen auf physikalische Konsistenz hin optimiert (unsupervised). Das hängt stark vom dem Problem-Setting ab. Liegt also nur das Gleichungssystem mit Rand- und Anfangswerten vor, wie es in der Definition \ref{def:2.3} der Fall ist, dann hat man einen unsupervised ML Fall vor sich. Liegen aber zusätzlich Messwerte in Form von Trainingsdaten $(x_i, y_i) \in T_n$ vor, dann ist es weder supervised noch unsupervised ML. Das nachfolgende Beispiel für direkte Lösung des Problems \ref{def:2.3} wird beispielsweise ohne der Menge $\{y_i\}$ gelöst und stellt somit den unsupervised ML Fall dar. \\
+
+\subsection{Beispiel: PINNs für direkte Lösung der Wärmeleitungsgleichung}
+\label{PINN_forward_example}
+
+Die Bildungsvorschrift der Verlustfunktion $\mathcal{L}$ ist also wesentlich dafür, welche Zusammenhänge ein NN lernen soll. Zum Aufstellen von $\mathcal{L}$ soll hier zunächst ein Beispiel eines stationären Problems der Wärmeleitung auf dem Intervall $\Omega = [0, 1]$ betrachtet werden. So bekommt die DGL aus der Definition \ref{def:2.3} folgende Gestalt
+
+\begin{equation}
+   \begin{aligned}
+        - \frac{\partial}{\partial x} \left( a(x) \frac{\partial}{\partial x} u(x) \right) &=  f(x),\\
+        u(0) = u(1)  &=  0.       
+   \end{aligned}
+    \label{equa:3.10}
+\end{equation}
+   
+Um die exakte Lösung dieses Problems für eine Validierung des eingelernten PINNs zur Verfügung zu haben, wurden eine Wärmeleitfähigkeit $a(x)$ und die exakte Lösung $u(x)$ vorgegeben und dann die rechte Seite $f(x)$ gemäß der obigen Gleichung \ref{equa:3.10} berechnet. Die genanten Funktionen sind im Anhang \ref{app:B} unter (\ref{equa:B_2}) und (\ref{equa:B_3}) angegeben. \\
+
+Ausgehend von (\ref{equa:3.10}) kann nun die Verlustfunktion für die PINNs, wie folgt, aufgestellt werden:
+
+\begin{align}
+    \begin{array}{lll}
+        \mathcal{L} & = & \mathcal{L}_\text{PDE} + \mathcal{L}_\text{BC} \\
+                    & = & \frac{1}{n}\| - \left( a(\Tilde{X}) u_l'(\Tilde{X}) \right)' - f(\Tilde{X}) \|_{2}^{2} + \frac{1}{p}\| u_B - u_{lB}\|_{2}^{2},
+    \end{array}
+    \label{equa:3.11}
+\end{align}
+
+mit $\Tilde{X} = \{x_i | i = 1, ..., n\}$ als Menge der Trainingspunkte. Der zweite Term $\mathcal{L}_{BC}$ bezieht sich nur auf die Randwerte der Lösung $u(x)$, also für $x = 0$ und $x = 1$, damit ist $p = 2$. \\
+
+Mit der Gleichung (\ref{equa:3.11}) liegt nun ein Minimierungsproblem vor, welches mit dem Gradientenabstiegsverfahren auf PINNs optimiert werden kann. Den Plan wie das Verfahren ablaufen soll gibt die Abbildung \ref{fig:3.2} wieder. Die Vorgehensweise ist relativ einfach, es wird eine gewisse Anzahl an Iterationen, Trainingsdaten und die Funktionen $a$ und $f$ vorgegeben. Dann wird in jedem Iterationsschritt das Schema aus der genannten Abbildung ausgeführt. Am Ende wird geschaut, ob das Ergebnis zufriedenstellend aussieht. Damit ist hier die $L^2$ Abstandsnorm des Ergebnisses $u_l$ zur exakten $u$ Funktion gemeint. \\
+
+\begin{figure}[h]
+    \centering
+        \begin{tikzpicture}[node distance=0.5cm and 0.5cm,
+            ell/.style={draw, ellipse, minimum width=0.5cm, minimum height=0.5cm, fill=blue!5},
+            forward/.style={->, dashed, gray}]
+            
+            \node[block] (model) {PINN : $u_l(\Tilde{X})$};
+            \node[block, right=of model] (AD) {AD};
+            \node[block, right=of AD] (dx) {$\left( a(\Tilde{X}) u_l'(\Tilde{X}) \right)'$};
+            \node[block, below=of model, xshift=0.2cm] (bpg) {$W = W' - \lambda \nabla_{W'} \mathcal{L}$};
+            \node[ell, above=of model, xshift=-0.5cm] (a) {$a(\Tilde{X})$};
+            \node[ell, left=of bpg, xshift=-1cm, yshift=1cm] (input) {$\Tilde{X}$};
+            \node[ell, below=of bpg, xshift=-0.5cm] (f) {$f(\Tilde{X})$};
+            \node[block, right=of bpg]   (loss) {$\mathcal{L} = \mathcal{L}_{PDE} + \mathcal{L}_{BC}$};
+            \node[draw, rounded corners, fit=(model) (f) (a) (bpg) (loss) (AD), inner sep=0.4cm] (groupbox) {};
+                       
+            % Arrows
+            \draw[arrow] (input) -- (model);
+            \draw[arrow] (input) -- (a);
+            \draw[arrow] (input) -- (f);
+            \draw[arrow] (model) -- (AD);
+            \draw[arrow] (AD) -- (dx);
+            \draw[arrow] (dx) -- (loss);
+            \draw[arrow] (loss) -- (bpg);
+            \draw[arrow] (a) -- (AD);
+            \draw[arrow] (f) -- (loss);
+            \draw[arrow] (bpg) -- (model);
+                                       
+        \end{tikzpicture}
+        \caption[Ablaufdiagramm des Trainingsloops eines PINNs zur direkten Lösung der stationären Wärmeleitungsgleichung]{Ablaufdiagramm des Trainingsloops eines PINNs zur direkten Lösung der stationären Wärmeleitungsgleichung. Das Diagramm stellt eine Iteration dar, die folgendermaßen abläuft: Zuerst werden an einer Menge $\tilde {X}$ von Trainingspunkten die Funktionen $a$ und $f$ sowie die durch das PINN approximierte Lösung $u_l$ ausgewertet, im Anschluss wird mittels AutoDiff $\left(a u_l' \right)'$ berechnet, danach wird der Ausdruck samt $f$ auf der Trainingsmenge $\Tilde{X}$ ausgewertet und (\ref{equa:3.11}) berechnet, im Anschluss erfolgt die Backpropagation mit Gewichtsaktualisierung.}
+    \label{fig:3.2}
+\end{figure}
+
+Mit dem im Kapitel \ref{cha:deepxde} vorgestellten Python Framework für Scientific Deeplearning \textit{DeepXDE} lässt sich das in der Abbildung \ref{fig:3.2} dargestelltes Schema leicht umsetzen. Mit einem PINN von der Größe $p = (1, 5, 5, 1)^T$ und der Aktivierungsfunktion 
+\begin{align}
+    \tanh(x) := \frac{e^x - e^{-x}}{e^x + e^{-x}}    
+\end{align}
+
+lässt sich die DGL (\ref{equa:3.10}) in 3000 Iterationen bis auf einen Fehler $\| u(x) - u_l(x)\|_{L^2} \approx 3.79\cdot10^{-5}$ in einer Zeit von $7.97 s$ lösen. Dabei wurde für die Optimierung der weit verbreitete Adam-Optimizer und eine Lernrate von $\lambda = 1^{-3}$ benutzt, wobei der Optimierer die Lernrate im weiterem Verlauf des Trainings adaptiv anpasst. \\
+
+Die Abbildungen \ref{fig:3.3} zeigt die Verlustfunktion der direkten Lösung der WLG und \ref{fig:3.4} die zugehörige Lösung an sich. In \ref{fig:3.3} erkennt man, dass die Wirkung von $\mathcal{L}_{BC}$ auf die gesamte Verlustfunktion  $\mathcal{L}$ sehr gering ist. Und in der Abbildung \ref{fig:3.4} sieht man, dass die Lösung des Problems identisch zu der aus dem Beispiel \ref{cha:2.2.2} ist. Das liefert einen praktischen Nachweis, dass beide Verfahren äquivalent sind. Auf die Darstellung der Inputfunktionen $a(x)$ und $f(x)$ für $\mathcal{L}_{PDE}$ wurde verzichtet, denn es sind dieselben wie in der Abbildung \ref{fig:2.2}.\\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{images/03/direkt_loss_1D.pdf}
+	\caption[Verlauf der Verlustfunktion beim Training des PINN zur direkten Lösung der stationären eindimensionalen WLG]{Verlauf der Verlustfunktion des PINN für die direkte Lösung der stationären eindimensionalen WLG aus (\ref{equa:3.10}). Die Rechenzeit für 3000 Iterarionen betrug etwa $7.97 s$. Aufgrund geringes Unterschieds der Gesamtverlustfunktion $\mathcal{L}$ und $\mathcal{L}_{PDE}$ wurde $\mathcal{L}$ an nur 50 Punkten dargestellt. }
+	\label{fig:3.3}
+\end{figure}
+
+Die somit erzielten Ergebnisse können denen aus dem Abschnitt \ref{cha:2.2.2} gegenüber gestellt werden. Hier wurde der Trainingsprozess für 1100 Punkte über $\Omega$ in 3000 Iterationen durchgeführt. Im Beispiel aus \ref{cha:2.2.2} wurde das Intervall $\Omega$ für 1100 Punkte diskretisiert. Die Rechenzeiten sind vergleichbar, also hier bei etwa $7.97 s$ die numerische Lösung verlangte etwa $5.15 s$, dagegen ist die Genauigkeit gegenüber der exakten Lösung hier bei $3.79\cdot10^{-5}$ und die der numerischen ist bei $1.6 \cdot 10^{14}$. Damit ist das Vorgehen mit PINNs unumstritten langsamer und ungenauer, aber im Vergleich zum numerischen Verfahren musste hier keine Linearisierung durchgeführt werden und man braucht den Formalismus der schwachen Formulierung auch nicht mehr. \\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=\textwidth]{images/03/direkt_lsg_1D.pdf}
+	\caption[Lösung der stationären eindimensionalen WLG]{Die Lösung der stationären eindimensionalen WLG (\ref{equa:3.10}). Der $L^2$-Abstand der exakten und der gelernten Lösung beträgt $\| u(x) - u_l(x)\|_{L^2} \approx 3.79\cdot10^{-5}$.}
+	\label{fig:3.4}
+\end{figure}
+
+Abschließend, darf nicht unerwähnt bleiben, dass die mit dem PINN gefundene Lösung $u_l(x)$ eine kontinuierliche Funktion ist. Das heißt, sie kann an jedem Punkt auf dem Intervall $\Omega = [0, 1]$ ausgewertet werden. Im Vergleich liefern die nummerische Lösungsverfahren wie FEM auch eine kontinuierliche Funktion, aber für das Verfahren selbst muss immer ein Gitter erzeugt werden und das kann recht aufwendig sein. \\
+
+Im Bezug auf die Art des maschinellen Lernens hat hier ein unsupervised Learning stattgefunden. Das heißt soviel, dass die Verlustfunktion $\mathcal{L}$ keine Informationen über die Messdaten $\Tilde{Y}$ erhalten hat, sondern nur Informationen über die Struktur des Problems (\ref{equa:3.10}) bekommen hat. Man spricht manchmal auch von \textit{physics-constrained learning} oder \textit{residual-based learning} statt klassisch unsupervised. \\
+
+Die Implementierung zu diesem Beispiel findet man in der Datei \verb|dde_forward_1D_ti.py| wieder.
+
+%%%%%%%%%%%%%%%%  
+%  
+%  \subsection*{Grundidee: Kettenregel auf Komposition}
+%  
+%  Setzt man \( g(x) = a^{(L+1)} \), ergibt sich durch Anwendung der Kettenregel über alle Schichten hinweg:
+%  
+%  
+%  Jede Ableitung ist ein Matrixprodukt der Form:
+%  
+%  \[
+%  \frac{\partial a^{(l)}}{\partial a^{(l-1)}} 
+%  = D^{(l)} W^{(l)},
+%  \]
+%  wobei die Matrix
+%  \[
+%  D^{(l)} = \operatorname{diag} \left( \sigma' \left(z^{(l)} \right) \right)
+%  \]
+%  eine Diagonal-Jacobi-Matrix der Aktivierungsfunktionen der Schicht \( l \) ist.
+%  
+%  Diese Definition stellt eine \emph{verschachtelte Komposition} linearer und nichtlinearer Operatoren dar. Formal lässt sich die Struktur dieser Komposition als gerichteter azyklischer Graph (DAG) interpretieren:
+%  \begin{itemize}
+%      \item Jeder Knoten im Graphen entspricht einem Zwischenergebnis $z^{(l)}$ oder $a^{(l)}$ der Schicht $l$,
+%      \item jede gerichtete Kante $(v_i \rightarrow v_j)$ repräsentiert eine funktionale Abhängigkeit zwischen Ausdrücken (z.\,B. $a^{(l)} = \sigma(z^{(l)})$).
+%  \end{itemize}
+%  
+%  
+%  
+%  \paragraph{Forward Propagation.}
+%  Die Vorwärtspassage $x \mapsto g(x)$ entspricht einer topologischen Sortierung des Rechen-Graphen von den Eingabeknoten $x$ bis zur Ausgabe $g(x)$. Diese Auswertung verläuft entlang der Kanten:
+%  \begin{align}
+%      x \to z^{(1)} \to a^{(1)} \to \dots \to z^{(L+1)} \to a^{(L+1)} = g(x).
+%  \end{align}
+%  
+%  \paragraph{Backpropagation.}
+%  Die Gradientenberechnung durch automatische Differenzierung (Autodiff) erfolgt entlang des gleichen Graphen, jedoch in umgekehrter Richtung. Für die Verlustfunktion $\mathcal{L}(\theta)$ wird der Gradient $\nabla_\theta \mathcal{L}$ mittels Rückwärtsausbreitung durch den DAG berechnet:
+%  \begin{align}
+%      \frac{\partial \mathcal{L}}{\partial \theta} = \frac{\partial \mathcal{L}}{\partial a^{(L+1)}} \cdot \frac{\partial a^{(L+1)}}{\partial a^{(L)}} \cdot \dots \cdot \frac{\partial a^{(1)}}{\partial \theta}.
+%  \end{align}
+%  Dies entspricht der Anwendung der Kettenregel entlang der Rückwärtskanten des Graphen.
+%  
+%  \paragraph{Zusammenfassung.}
+%  Die algebraische Struktur eines neuronalen Netzes induziert einen gerichteten azyklischen Graphen $G = (V, E)$, in dem:
+%  \begin{itemize}
+%      \item der \emph{Forward Pass} als Evaluation entlang der gerichteten Pfade erfolgt,
+%      \item der \emph{Backward Pass} als Rückwärtspropagation des Gradienten entlang der inversen Kanten unter Verwendung der Kettenregel erfolgt.
+%  \end{itemize}
+%  Dieser Graph ist die Grundlage für alle modernen Frameworks zur automatischen Differenzierung (z.\,B. TensorFlow, PyTorch), die die Knoten dynamisch während der Evaluation erzeugen und speichern.
+%  
+%  Die Optimierung erfolgt durch Rückpropagation und den Gradientenabstiegsalgorithmus.
+%  
+%  Hier ein kurzer Exkurs zum Prinzip der Werteapproximation mit NN.
+%  
+%  
+%  
+%  \subsection{Das Prinzip der neuronalen Netze (NN)}
+%  
+%  \subsubsection{Vorwärtsdurchlauf (Forward Pass)}
+%  
+%  Ein neuronales Netz besteht aus \textbf{Schichten} von Neuronen, die jeweils eine affine Transformation gefolgt von einer nichtlinearen Aktivierungsfunktion anwenden.
+%  
+%  \begin{itemize}
+%  	\item \textbf{Eingangsvektor}: $ x \in \mathbb{R}^d $ (mit Eingabedimension $ d $)
+%  	\item \textbf{Gewichte}: $ W^{(l)} \in \mathbb{R}^{n_{l} \times n_{l-1}} $ (Anzahl der Neuronen pro Schicht $ n_l $)
+%  	\item \textbf{Bias}: $ b^{(l)} \in \mathbb{R}^{n_l} $
+%  	\item \textbf{Aktivierungsfunktion}: $ \sigma: \mathbb{R} \to \mathbb{R} $
+%  \end{itemize}
+%  
+%  Die Transformation einer Schicht:
+%  \begin{align}
+%  	z^{(l)} = W^{(l)} a^{(l-1)} + b^{(l)}
+%  \end{align}
+%  
+%  Die Aktivierung:
+%  \begin{align}
+%  	a^{(l)} = \sigma(z^{(l)})
+%  \end{align}
+%  
+%  Gängige Aktivierungsfunktionen:
+%  \begin{itemize}
+%  	\item \textbf{ReLU}: $ \sigma(x) = \max(0, x) $
+%  	\item \textbf{Sigmoid}: $ \sigma(x) = \frac{1}{1 + e^{-x}} $
+%  	\item \textbf{Tanh}: $ \sigma(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}} $
+%  \end{itemize}
+%  
+%  Der endgültige Output nach $ L $ Schichten:
+%  \begin{align}
+%  	\hat{y} = a^{(L)}
+%  \end{align}
+%  
+%  Nach der Berechnung des Outputs erfolgt dessen Fehleranalyse.
+%  
+%  \subsubsection{Fehlermessung (Loss-Funktion)}
+%  
+%  Die Loss-Funktion misst den Unterschied zwischen Vorhersage und wahrem Wert. Hier ein Paar Ansätze für die Loss-Funktionen: \\
+%  
+%  \textbf{Mittlerer quadratischer Fehler (MSE)}
+%  
+%  
+%  \subsubsection{Backpropagation (Gradientenberechnung)}
+%  
+%  Backpropagation nutzt die Kettenregel der Ableitung, um die Änderung des Fehlers bezüglich der Gewichte zu berechnen.
+%  
+%  \begin{align}
+%  	\frac{\partial \mathcal{L}}{\partial a^{(L)}} = -\frac{2}{N} (y - \hat{y})
+%  \end{align}
+%  
+%  Für das letzte Layer gilt:
+%  
+%  \begin{align} 
+%  	\dfrac{\partial \mathcal{L}}{\partial W^{(L)}} = \delta^{(L)}  a^{(L-1)T}
+%  \end{align}
+%  
+%  mit
+%  \begin{align}
+%  	\delta^{(L)} = \frac{\partial \mathcal{L}}{\partial a^{(L)}} \cdot \sigma'(z^{(L)})
+%  \end{align}
+%  
+%  Rekursiv für vorherige Schichten:
+%  \begin{align}
+%  	\delta^{(l)} = (W^{(l+1)})^T \delta^{(l+1)} \cdot \sigma'(z^{(l)})
+%  \end{align}
+%  
+%  \subsubsection{Gradientenabstieg (Gewichtsaktualisierung)}
+%  
+%  \begin{align}
+%  	W^{(l)} = W^{(l)} - \eta \frac{\partial \mathcal{L}}{\partial W^{(l)}}
+%  \end{align}
+%  
+%  mit der Lernrate $ \eta $.
+%  
+%  \subsection{Optimierte Gradienten-Methoden}
+%  
+%  \subsubsection{Stochastischer Gradientenabstieg (SGD)}
+%  \begin{align}
+%  	W = W - \lambda \nabla_{w} \mathcal{L}
+%  \end{align}
+%  
+%  \subsubsection{Adam Optimizer}
+%  \begin{align}
+%  	m_t &= \beta_1 m_{t-1} + (1 - \beta_1) g_t \\
+%  	v_t &= \beta_2 v_{t-1} + (1 - \beta_2) g_t^2 \\
+%  	\hat{m_t} &= \frac{m_t}{1 - \beta_1^t}, \quad \hat{v_t} = \frac{v_t}{1 - \beta_2^t} \\
+%  	W &= W - \eta \frac{\hat{m_t}}{\sqrt{\hat{v_t}} + \epsilon}
+%  \end{align}
+%  
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\section{PINNs für das inverse Wärmeleitungsproblem}
+\label{cha:3.2}
+
+Im Abschnitt \ref{cha:2.3} wurde angedeutet, dass es herausfordernd sein kann, den Operator $\langle \nabla, a \nabla u\rangle$ zu invertieren, um aus einer bekannten Lösung $u$ die Wärmeleitfähigkeit $a$ zu bestimmen. PINNs kommen ohne eine solche Invertierung aus, weil hier der Ausdruck der Verlustfunktion minimiert wird und daher keine direkte Inversion des Operators stattfinden muss. Das ist die Hauptmotivation dafür, das inverse Wärmeleitungsproblem mit PINNs zu lösen. \\
+
+Das einleitende Beispiel legt es nahe, dass die Struktur des Problems dem NN durch die Verlustfunktion vermittelt wird. Das heißt, die Gewichte des NNs werden je nach Gestalt der Verlustfunktion angepasst. Möchte man dass, PINN das Problem der Wärmeleitung lernt, soll die zugehörige PDE als \textit{Residuum} in der Verlustfunktion ergänzt werden. Mit den Randbedingungen passiert das Gleiche. Zusätzlich hat man bei der Bestimmung des inversen Problems für die Wärmeleitfähigkeit die Messwerte der Temperaturverteilung und eventuell noch von der Wärmequelle, also der rechten Seite der PDE. Das PINN selbst soll jetzt die Raumkoordinaten und Zeit als Argumente bekommen und die Wärmeleitfähigkeit $a(x)$, die Lösung $u(x,t)$ und zusätzlich, falls die Daten vorhanden sind, die Wärmequelle $f(x,t)$ ausgeben. Es ist davon auszugehen, dass die Trainingsdaten $\{\Tilde{\Omega} \times \Tilde{T}\}$ ($\Tilde{\Omega}$ soll auch die Ränder enthalten) und Messdaten $(\hat{x}_i, \hat{t}_j) \in \{\hat{\Omega} \times \hat{T}\}$ mit Messwerten $(u_D, f_D) \in \{u(\hat{x}_i, \hat{t}_j), f(\hat{x}_i, \hat{t}_j)\}$ schon vorliegen. Wobei, wie eben angedeutet, die Messwerte $f_D$ nicht vorliegen müssen. Die graphische Darstellung \ref{fig:3.5} zeigt eine mögliche Umsetzung dieses Trainings-Procedere. Für die Klarheit muss gesagt werden, dass beispielsweise solche Ausdrücke wie $(\Tilde{u}_l)_t$ oder $\langle \nabla, \Tilde{a}_l \nabla \Tilde{u} \rangle$ den Bezug zu den Daten $\Tilde{\Omega} \times \Tilde{T}$ meinen, ebenso $\hat{u_l}, \ \hat{f_l}$ bezieht sich auf die Auswertung an $\hat{\Omega} \times \hat{T}$. \\ 
+
+\begin{figure}[h]
+    \centering
+        \begin{tikzpicture}[node distance=0.8cm and 0.8cm,
+            ell/.style={draw, ellipse, minimum width=0.5cm, minimum height=0.5cm, fill=blue!5},
+            forward/.style={->, dashed, gray}]
+                
+            \node[ell] (input) {$\Tilde{\Omega} \times \Tilde{T}$};
+            \node[block, right=of input, xshift=1cm, yshift=-1cm] (model) {PINN : $g(x,t)$};
+            
+            \node[ell, below=of input] (data) {$\hat{\Omega} \times \hat{T}$};
+            \node[ell, below=of data, xshift=-0.5cm] (fD) {$f_D$};
+            \node[ell, right=of fD, xshift=-0.5cm] (uD) {$u_D$};
+            
+            \node[block, right=of model, xshift=0.4cm, yshift=1cm] (AD) {AD};
+            \node[block, right=of AD] (diff) {$(\Tilde{u}_l)_t, \langle \nabla, \Tilde{a}_l \nabla \Tilde{u} \rangle$};
+            \node[block, below=of AD, yshift=0.5cm] (f) {$\Tilde{f}$};
+            \node[block, below=of f, yshift=0.5cm] (output_D) {$\hat{u_l}, \ \hat{f_l}$};
+
+            \node[block, below=of output_D, xshift=1.95cm, yshift=0.6cm]   (loss) {$\mathcal{L} = \mathcal{L}_{D} +\mathcal{L}_{PDE} + \mathcal{L}_{BC} + \mathcal{L}_{IC}$};
+            \node[block, left=of loss] (bpg) {$W = W' - \lambda \nabla_{W'} \mathcal{L}$};
+            
+            \node[draw, rounded corners, fit=(model) (diff) (bpg) (loss), inner sep=0.4cm] (groupbox) {};
+
+            \node[draw, dashed, rounded corners, fit=(fD) (data) (uD), inner sep=0.2cm] (data_groupbox) {};
+            
+            % Arrows
+            \draw[arrow] (input) -- (model);
+            \draw[arrow] (data) -- (model);
+            \draw[arrow] (model) -- (AD);
+            \draw[arrow] (AD) -- (diff);
+            \draw[arrow] (model) -- (f);
+            \draw[arrow] (f) -- (loss);
+            \draw[arrow] (diff) -- (loss);
+            \draw[arrow] (model) -- (output_D);
+%            \draw[arrow] (output) -- (loss);
+            \draw[arrow] (output_D) -- (loss);
+            \draw[arrow] (loss) -- (bpg);
+            \draw[arrow] (bpg) -- (model);
+            \draw[arrow] (uD.south) -- ++ (0, -1.28cm) 
+                                    -- ([yshift=-0.7cm]loss.south)
+                                    -- (loss.south);
+            \draw[arrow] (fD.south) -- ++ (0, -1.84cm)                      
+                                    -- ([xshift=0.3cm, yshift=-1.3cm]loss.south)
+                                    -- ([xshift=0.3cm]loss.south);                   
+        \end{tikzpicture}
+        \caption[Ablaufdiagramm des Trainingsloops eines PINNs zur Lösung der inversen Problems zur Bestimmung der Wärmeleitfähigkeit.]{Das Schema für den Trainingsloop für PINNs des inversen Wärmeleitungsproblems zur Bestimmung der Wärmeleitfähigkeit $a(x)$ aus vorgegebenen Daten $f_D$ und $u_D$. Der Loop startet mit der Auswertung von $(\Tilde{u}_l)_t$ des Diffusionsterms $\langle \nabla, \Tilde{a}_l \nabla \Tilde{u} \rangle$ (beides nach AD) und von $\Tilde{f}$ an den Trainingsdaten $\{\Tilde{\Omega} \times \Tilde{T}\}$. $\hat{u_l}, \ \hat{f_l}$ werden entsprechend an den Messdaten $\{\hat{\Omega} \times \hat{T}\}$ ausgewertet. Danach passiert die übliche Prozedur der Backpropagation und Gewichtsanpassung.}
+    \label{fig:3.5}
+\end{figure}
+
+Die zugehörige Verlustfunktion bekommt somit die Daten der Messungen, die interne Abhängigkeiten des Problems über die DGL damit auch die Gesetze der Physik und die Rand- und Anfangsbedingungen. Somit stellt dies den hybriden Fall des maschinellen Lernens dar. Insgesamt hat die Verlustfunktion des inversen Problems der Wärmeleitung folgende Form
+
+\begin{align}
+    \begin{array}{lll}
+        \mathcal{L} & : & \Omega \times T \rightarrow \R \\
+        \mathcal{L} & = & \mathcal{L}_\text{D} + \mathcal{L}_\text{PDE} + \mathcal{L}_\text{BC} + \mathcal{L}_\text{IC} 
+    \end{array}
+    \ , \ \ \mbox{mit} \ \Omega \subset \R^n,  n = 1, 2; \ T \subset \R     
+    \label{equa:3.12}
+\end{align}
+
+Die obere Darstellung (\ref{equa:3.12}) ist noch zu allgemein und gibt keine Auskunft darüber, wie die einzelnen Terme der Verlustfunktionen aussehen. Daher ist es wesentlich zu klären, welche Daten von welchen Termen verarbeitet werden. \\
+
+\begin{itemize}
+	\item \textbf{Datenanpassung} \\
+    
+        Die Datenanpassung findet auf den gemessenen Werten statt, das heißt an $\{\hat{\Omega} \times \hat{T}\} \subset \Omega \times T$. Nimmt man an, dass die Messwerte der Temperaturverteilung $\hat{u}$ und der Wärmequelle $\hat{f}$ an selben Stellen aufgenommen wurden, so haben sie als Vektoren gleiche Länge. Für $m$ Messwerte gilt dann:
+        \begin{align}
+            \mathcal{L}_\text{D} = \frac{1}{m} \| \hat{u}_l - \hat{u}\|^2_2 + \frac{1}{m} \| \hat{f}_l - \hat{f} \|^2_2,   
+            \label{equa:3.13}
+        \end{align}
+
+	\item \textbf{PDE-Residuum} \\
+    
+        Das Sampling des PDE Residuums bei PINNs ist ein Thema für sich. Oft wird beim ML die Trainingsmenge in \textit{Batches} (Stapel) unterteilt und der Gradient der Verlustfunktion an verschiedenen Batches pro Epoche (hier Iteration) ausgewertet, um die Generalisierungsfähigkeit des NN zu gewährleisten. Die jungeren Untersuchungen an PINNs (z.B. in \cite{PINN_batch_size22}, \cite{kadeethum2020}, \cite{wang2020}) zeigten, dass die Wahl der Batch-Größe beim Training von PINNs signifikante Auswirkungen auf die Trainingsdynamik hat. Während kleinere Batches eine bessere Generalisierung ermöglichen können, führen sie zu längeren Trainingszeiten. Größere Batches bieten effizienteres Training, können jedoch die Generalisierungsfähigkeit beeinträchtigen. Die optimale Batch-Größe hängt daher von der spezifischen Problemstellung und den verfügbaren Ressourcen ab. Die hier verwendete Methode bezieht sich auf das benutzte deep learning Freamwork DeepXDE und benutzt die ganze Trainingsmenge als Batch. Dieser Ansatz hat zu Resultaten geführt, die zufriedenstellend sind und wurde nicht weiter hinterfragt.  \\
+
+        Nun, geht man von der Trainingspunkte $\{ \Tilde{\Omega} \times \Tilde{T} \} \subset \Omega \times T$ mit der Kardinalität $n$ aus, so ist ist die Auswertung des PINNs $g$ auf dieser Menge gerade $\{\Tilde{u_l}, \Tilde{a_l}, \Tilde{f_l}\}$ mit jeweiliger Länge $n$. Dank des AutoDiffs heben $\{(\Tilde{u}_l)_t, \langle \nabla, \Tilde{a} \nabla \Tilde{u} \rangle \}$ auch die Länge $n$. Der MSE-Ausdruck für das PDE-Residuum hat entsprechend folgende Gestalt: 
+        
+        \begin{align}
+            \mathcal{L}_\text{PDE} = \frac{1}{n}\|(\Tilde{u}_l)_t - \langle \nabla, \Tilde{a} \nabla \Tilde{u} \rangle - \Tilde{f_l} \|_{2}^{2}
+            \label{equa:3.14}
+        \end{align}	
+	
+    \item \textbf{Rand- und Anfangswerte}\\
+
+        Es wurde erwähnt, dass die Randwerte für das Training in $\Tilde{\Omega}$ enthalten sind. Formal sei festgehalten $\{(\Tilde{\Omega}_B \subset \Tilde{\Omega}) \subset \Bar{\Omega} \times \Tilde{T}\}$ ist eine beliebige Menge der Punkte am Rand mit $p$ Elementen. Und es soll noch eine Menge der Anfangswerte $\{\Tilde{\Omega}_I \times 0\}$ mit $k$ Elementen geben.
+        \begin{align}
+            \mathcal{L}_{BC} + \mathcal{L}_{IC} = \frac{1}{p} \| \Tilde{u}_B - \Tilde{u}_{l_{B}} \|_{2}^{2} + \frac{1}{k}\| \Tilde{u}_{I} - \Tilde{u}_{l_{I}} \|_{2}^{2}
+            \label{equa:3.15}
+        \end{align}	
+\end{itemize}
+
+Als letztes kann nun die Kernaussage des gesamten Vorhabens aufgestellt werden: Das Training des PINN findet durch Minimierung der Verlustfunktion statt und in einem Idealfall werden die Gewichte $W$ so angepasst, dass die Bedingung
+
+\begin{align}
+    W = \arg \min_{W} \mathcal{L}.    
+    \label{equa:3.16}
+\end{align}
+
+erfüllt wird. Wobei $W \in \R^{(p_1 + ... + p_{L})}$ Vektor mit allen Gewichten $w_j$ ist. 
+
+\begin{Bemerkung}
+    In der praktischen Realität wird die in Gleichung (\ref{equa:3.16}) formulierte Optimierungsaufgabe nur näherungsweise gelöst. Aufgrund der typischen Nichtkonvexität der Verlustfunktion $\mathcal{L}$ ist es nicht garantiert, dass ein eindeutiges globales Minimum existiert. Vielmehr kann die Optimierung in einem lokalen Minimum oder Sattelpunkt enden, das stark von der Initialisierung der Gewichte abhängt. \\
+    
+    Bei inversen Problemen ist die Lösungssensitivität gegenüber Rauschen oder Datenlücken oft ein zusätzlicher erschwerender Faktor, sodass der resultierende Gewichtvektor $W$ möglicherweise nur eine von vielen annähernd gültigen Lösungen darstellt.
+\end{Bemerkung}
+
+Ungeachtet angedeuteter Schwierigkeiten lässt sich zusammenfassend sagen, dass PINNs eine geschickte Methode zur Lösung des inversen Wärmeleitungsproblems bereitstellen. Durch die Integration physikalischer Gesetze in die Verlustfunktion, gepaart mit gemessenen Daten, entsteht ein hybrider Ansatz, der sowohl datengetrieben als auch modellbasiert ist. Die Flexibilität dieses Vorgehens äußert sich durch Erweiterung oder schnelle Änderung der Verlustfunktion $\mathcal{L}$. Dadurch lassen sich komplexe, räumlich variable Wärmeleitfähigkeiten (Kap. \ref{cha:4}) aus den Temperaturmessungen zuverlässig rekonstruieren. Allerdings bleiben Herausforderungen hinsichtlich der optimalen Wahl der Netzwerkarchitektur, der Regularisierung sowie der Auswahl effizienter Trainingsstrategien bestehen. Im Kapitel \ref{cha:4} werden neben der praktischen Umsetzung des Verfahrens auch die genannten Aspekte Platz für Diskussion finden. 
+
+\subsection{Einfluss zusätzlicher Terme in der Verlustfunktion auf den Lösungsraum}
+
+Im Bezug auf die Lösungstheorie in diesem konkreten Fall des inversen Problems der Wärmeleitung liefert hier definierter PINN-Ansatz Lösungen aus dem Raum, wo das Problem direkt definiert wurde, nämlich $u \in C^2$ und $a \in C^1$. Im Vergleich dazu sucht man bei einem klassischen Ansatz, wie FEM nach Lösungen mit einem äquivalent umformulierten Problem in einem anderem Funktionenruum, beispielsweise in einem Sobolev-Raum wie $H^1_0(\Omega)$ oder $H^2(\Omega)$. Anschaulich bedeutet es, dass man den Lösungsraum erweitert, in dem man die Bedingungen des Problems abschwächt. Im Falle der PINNs ist dieser Umstand nicht nötig, weil NNs eine beliebige Funktion aus dem gegebenen Funktionenraum approximieren können, was auf ihre universellen Approximationseigenschaften zurückzuführen ist. \\ 
+
+\textbf{Regulierende Einschränkung durch Regularisierungsterme} \\
+\label{Regularisierung}
+
+Die mit PINNs gefundene Lösungen können zusätzlich reguliert werden, in dem man einen Regularisierungsterm der Form
+
+\begin{align}
+    \mathcal{L}_R = \lambda_R \int\limits_{\Omega} \left| \nabla a(x) \right|^2 dx    
+    \label{equa:Tikhonov_reg}
+\end{align}
+
+(z.B. Tikhonov-Regularisierung erster Ordnung) in die Verlustfunktion hineinbringt, wobei $\lambda_R > 0$ ein Gewichtsparameter des Terms ist. Solche Terme fördern spezifische strukturelle Eigenschaften wie Glattheit und wirken der Lösungsinstabilität in schlecht gestellten inversen Problemen entgegen. Die resultierende Lösung liegt dann typischerweise in einem regulierten Teilraum $\mathcal{F}_{\lambda} \subset \mathcal{F}$, der durch die Regularisierungsbedingungen bestimmt wird. \\
+
+\textbf{Gradient-enhanced PINNs (gPINNs)} \\
+
+Ein weiterer Ansatz zu Regularisierung der PINNs wurde in \cite{gPINNs21} vorgeschlagen. Hier wurden \textit{gPINNs} als eine Erweiterung der klassischen PINNs eingeführt. Die zentrale Idee besteht darin, nicht nur das PDE-Residuum in die Verlustfunktion einzubeziehen, sondern auch die Gradienten dieses Residuums. Dadurch wird dem neuronalen Netz mehr Information über die lokale Struktur der Lösung vermittelt.
+
+\begin{align}
+    \mathcal{L}_{g} = \lambda_{g} \frac{1}{d} \sum_{i=1}^{d} \left\| \frac{\partial}{\partial x_i} \mathcal{L}_\text{PDE} (x_i) \right\|^2,
+    \label{equa:gPINN_reg}
+\end{align}
+
+$\lambda_g > 0$ spielt dieselbe Rolle des Gewichtsparameters wie oben. Diese Erweiterung soll zu einer stärkeren Regularisierung der Lösung führen.

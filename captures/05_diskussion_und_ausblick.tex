@@ -1,0 +1,35 @@
+\chapter{Diskussion und Ausblick}
+\label{cha:5}
+
+Die vorliegende Arbeit hat nun das inverse Problem der stationären und instationären Wärmeleitung zur Bestimmung des ortsabhängigen Wärmeleitfähigkeit mit einem Verfahren des ML behandelt. Im Folgenden soll eine abschließende Reflexion der erzielten Ergebnisse, der Herangehensweise und der offenen Herausforderungen erfolgen.
+
+\subsubsection{Diskussion erreichter Ziele}
+
+Es ist gelungen eine einführende Darstellung der theoretischen Grundlagen für das Problem der Wärmeleitung aufzustellen. Die auf diesem Wege hergeleitete Differentialgleichung der Wärmeleitung dient als Fundament aller folgender Ansätze. \\
+
+Obwohl das Vorwärtsproblem der Wärmeleitung nicht im zentralen Fokus dieser Arbeit steht, musst es verstanden werden. Die Kenntnis über das Vorwärtsproblem ist im Kontext des inversen Problems nach Meinung des Autors unabdingbar, den es vermittelt zumindest die Grundlagen die bei dem numerischen Ansatz des inversen Problems auch tragend sind. Zudem konnte die Lösung auf kurzem Wege und unkompliziert mit der Software-Bibliothek FEniCS angegeben werden. Eine Besonderheit an dieser Stelle ist, dass FEniCS nur auf Linux-Derivaten funktioniert. Dieser Umstand konnte mithilfe eines Docker-Containers unter Windows aufgehoben werden. Auf der anderen Seite konnte dasselbe Problem mithilfe der DeepXDE Software-Bibliothek mit PINNs gelöst werden. Die dabei erzielten Ergebnisse sind plausibel und vergleichbar zu den Lösungen mit FEniCS. Jedoch ist es zu erwähnen, dass das Verfahren mit PINNs deutlich dem numerischen unterlegen ist. Das zeichnet sich besonders über die Laufzeiten und die Genauigkeit des Ergebnisses ab. Während die Laufzeit betrachteter Beispiele eine Differenz von etwa $3s$ aufzeigt, liegt die Differenz der Genauigkeit gemessen mit dem $L^2$-Abstand bei etwa $10^{-9}$. Dieser Unterschied ist signifikant und deutet daraufhin, dass der heutige Stand der PINN-Technik keinen Vorteil gegenüber den numerischen Verfahren beim Lösen des Vorwärtsproblems bietet. \\
+
+Bei der Betrachtung des inversen Problems der Wärmeleitung zur Bestimmung der Wärmeleitfähigkeit stoßt man zuerst auf dessen schlechte Gestelltheit, was die Berechnung der Wärmeleitfähigkeit deutlich erschwert. Die schlechte Gestelltheit des inversen Problems ist das Haupthindernis für einen strikten Ansatz, wie es bei dem Vorwärtsproblem der Fall ist. Der Vorgestellte Ansatz der erweiterten Lagrange-Methode aus \cite{Jun99} liefert zwar zuverlässige Ergebnisse, ist aber nur für das stationäre Problem ausgelegt. In diesem Zusammenhang werden nun die PINNs des inversen Problems eingeführt. Der vorgestellte Ansatz mit PINNs konnte ohne theoretischen Umwege direkt auf das Problem angewandt werden. Das ist nach Meinung des Autors ein sehr spannender Punkt, der eventuell in der Lehre zum tragen kommen kann. Denn dieser Ansatz vereinfacht den Zugang zum Verständnis des Problems dadurch, dass das PDE-Residuum ohne Umformulierung in die Verlustfunktion des PINNs direkt aufgenommen werden kann. Mit dieser Herangehensweise und der Benutzung bestehender Software-Pakete, dessen Wahl nicht nur auf hier benutzte sich einschränkt, kann ein inverser Löser relativ schnell und unkompliziert umgesetzt werden. Hier konnte leider kein Vergleich zu dem numerischen Verfahren aufgestellt werden, da eine selbstständige Implementierung aufwendig wäre und den Rahmen dieser Arbeit bei weitem übertreffen würde.  \\
+
+Die vorgestellten Testergebnisse deuten auf die Tauglichkeit des Lösers für die vier behandelten Fälle hin, was sich vor Allem über die erreichten $L^2$-Normabstände zu den Referenzen exakter Funktionen äußert. In erster Linie zeigt es sich mit erreichten Ergebnissen für die exakten Messdaten. Der Test mit verrauschten Daten gilt auch als bestanden. Selbst bei relativ stark Verrauschten Daten (etwa $10\%$ des Daten-Wertebereichs) bekommt man eine Wärmeleitfähigkeit $a_l$, dessen Profil der exakten Lösung relativ nahe kommt (Abb. \ref{fig:5.1}).\\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=0.9\textwidth]{images/04/04.2/1D_td_noisy_0.01_0.1.pdf}
+	\caption{Die Wärmeleitfähigkeit als Lösung des inversen Problems mit $10\%$ verrauschten Daten für einen eindimensionalen instationären Fall.}
+	\label{fig:5.1}
+\end{figure}
+
+Bei der Hyperparametersuche stellte es sich heraus, das der Löser nicht sensitiv auf Änderungen der PINN-Größe reagiert. Es hat sich gezeigt, dass die Vergrößerung des PINNs nur größeren zeitlichen Aufwand mit sich bringt, aber keinerlei mehr Lösungsgenauigkeit. Vielmehr ist es möglich mit relativ kleinen PINNs die Lösungsgüte von etwa $10^{-3}$ erreicht werden. \\
+
+Rückblickend lässt sich sagen, dass die zentrale Errungenschaft dieser Arbeit in der Implementierung eines Frameworks zur Lösung eines inversen Problems der Wärmeleitung liegt. Der \texttt{InverseHeatSolver} kann als eigenständiges Modul in anderer Software benutzt werden. Durch den modularen Aufbau, kann der Löser mit wenig Aufwand erweitert oder beispielsweise das Backend gewechselt werden. Diese Eigenschaften könnten eventuell bei Interessenten zum tragen kommen. \\
+
+\textbf{Ausblick} \\
+
+Zu jedem Vorteil lässt sich vermutlich auch ein Nachteil finden, so ist es auch hier. In diesem Ausblick sollen die Schwachstellen dieses Ansatzes und seine Erweiterungsmöglichkeiten kurz genannt und diskutiert werden.  \\
+
+Als erstes soll ein nicht gelungener Test erwähnt werden. Der \texttt{InverseHeatSolver} ist leider nicht im Stande das homogene inverse Problem der Wärmeleitung zu lösen, also $u_t - \langle \nabla, a\nabla u \rangle = 0$. Dieser Umstand konnte aus Zeitgründen nicht näher geklärt werden. Vermutlich würde eine Umformulierung in eine schwache Formulierung des Problems an dieser Stelle helfen. \\
+
+Eine richtige Schwachstelle die generell sich bei dem Ansatz der PINNs auszeichnet ist die der Generalisierung. Also im Vergleich zu einem numerischen Löser, vorausgesetzt seine Implementierung existiert, funktioniert der Ansatz der PINNs nur für angelernte Probleme. Somit muss jedes weitere Problem neu angelernt und als Modell gespeichert werden. Wo ein numerischer Algorithmus nach seiner Implementierung für ein ganze Klasse von Problemen funktionieren würde. Ein Versuch das PINN zu generalisieren wäre zum Beispiel der DeepONet-Ansatz. Hier wird versucht den Operator der vorliegenden DGL zu lernen (Vrgl. \cite{DeepONet23}). \\
+
+Ein weiterer Verbesserungsvorschlag wäre eine realistischere Abbildung der Physik. Zum Beispiel, dass die Wärmeleitfähigkeit $a$ nicht nur Ortsabhängig sondern auch Temperaturabhängig ist, also $a(x,u(x,t))$. Und eine Ausweitung bis zur dritten Dimension wäre an dieser Stelle auch denkbar.

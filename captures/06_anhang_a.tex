@@ -1,0 +1,152 @@
+\chapter{Benutzte Frameworks}
+\label{cha:A}
+
+\section{DeepXDE}
+\label{cha:deepxde}
+
+\href{https://deepxde.readthedocs.io/en/latest/}{\textbf{DeepXDE}} (\textit{Deep Learning Library for Differential Equations}) ist eine offene Python-Bibliothek zur Lösung von gewöhnlichen und partiellen Differentialgleichungen (ODEs und PDEs) mit Hilfe von \textit{Physics-Informed Neural Networks} (PINNs). Sie wurde von Lu Lu und George Karniadakis entwickelt und unterstützt sowohl Vorwärts- als auch inverse Probleme in Wissenschaft und Technik. \\
+
+Die Wahl dieses Framework zu nutzen ist mit folgenden Punkten motiviert worden:
+
+\begin{enumerate} % [label=\textbf{\arabic*.}]
+    \item \textbf{Breite Gleichungsunterstützung}
+    \begin{itemize}
+        \item ODEs, PDEs, integro-differenzielle, fraktionale und stochastische Gleichungen.
+        \item Vorwärts- und inverse Probleme.
+    \end{itemize}
+
+    \item \textbf{Modularer Aufbau}
+    \begin{itemize}
+        \item Geometrien, Randbedingungen und Netzwerkarchitekturen sind getrennt definierbar.
+        \item Unterstützung für Feedforward-Netze, DeepONets u.\,a.
+    \end{itemize}
+
+    \item \textbf{Mehrere Backend-Engines}
+    \begin{itemize}
+        \item TensorFlow 1.x, 2.x
+        \item PyTorch
+        \item JAX
+        \item PaddlePaddle
+    \end{itemize}
+
+    % \item \textbf{Erweiterte Funktionen}
+    % \begin{itemize}
+    %     \item Residual-basiertes adaptives Sampling (RAR)
+    %     \item Gradientenbasierte PINNs (gPINNs)
+    %     \item Multi-Skalen-Fourier-Features
+    %     \item Paralleles Training und GPU-Unterstützung
+    % \end{itemize}
+\end{enumerate}
+
+Neben DeepXDE existiert eine reihe weiterer Frameworks/Bibliotheken die im selben Kontext benutzt werden könnten. Hier soll nur einige davon mit Vor- und Nachteilen aufgelistet werden.
+
+\begin{description}
+    \item[TorchPhysics (PyTorch)] \hfill \\
+    Modular aufgebautes Framework zur Lösung von PDEs über PINNs. Unterstützt benutzerdefinierte Bedingungen und Geometrien. Ein vergleichbares Framework zu DeepXDE, aber keine ausführliche Dokumentation.
+
+    \item[NVIDIA Modulus] \hfill \\
+    Hochoptimierte Plattform für industrielle PINN-Anwendungen, mit Fokus auf GPU-Nutzung und Deployment. Starkere Bindung an spezifische Hardware ist ein Nachteil gegenüber DeepXDE.
+
+    \item[PinnDE] \hfill \\
+    Jüngere Python-Bibliothek mit einfacher API und Unterstützung für verschiedene Architekturen, u.\,a. DeepONets. Nach einer subjektiven Einschätzung des Verfassers, ist die Bibliothek noch stark in Entwicklung und der Zweck deutet mehr auf einen Einsatz in der Lehre.
+\end{description}
+
+Die oberen Ausführungen bekräftigten die Wahl des Frameworks DeepXDE für das Vorhaben der vorliegenden Arbeit.
+
+\section{FEniCS}
+\label{cha:fenics}
+
+\href{https://fenicsproject.org}{\textbf{FEniCS}} ist ein freies Open-Source-Framework zur numerischen Lösung partieller Differentialgleichungen (PDEs) mit der \emph{Finite-Elemente-Methode (FEM)}. Es ermöglicht auf low-level Programmierung die high-level Variationsformulierungen der PDEs zu definieren und zu lösen.
+
+\section*{Technische Kernmerkmale}
+
+\begin{itemize}
+    \item \textbf{High-Level-Formulierung:} Variationsformen können direkt in Python oder C++ beispielsweise als 
+    \[
+        a = \int \limits_{\Omega} \nabla u \cdot \nabla v \, dx, \quad L = \int\limits_{\Omega} f v \, dx
+    \]
+    definiert werden.
+    \item \textbf{Schwache Formulierung:} FEniCS basiert auf der Formulierung in Sobolev-Räumen (\( H^1, H^2 \)) und übernimmt interne Umformungen (z.\,B. partielle Integration).
+    \item \textbf{Form-Compiler:} Das DSL-Backend \texttt{UFL} wird vom \texttt{FFC} (FEniCS Form Compiler) in effizienten C++-Code übersetzt.
+\end{itemize}
+
+\section*{Komponenten}
+
+\begin{itemize}
+    \item \texttt{dolfin}: High-Level-Schnittstelle und numerisches Backend.
+    \item \texttt{ufl}: Unified Form Language zur Variationsformulierung.
+    \item \texttt{ffc}: Kompiliert schwache Formen in ausführbaren Code.
+    \item \texttt{meshio}, \texttt{mshr}: Werkzeuge zur Mesh-Erstellung und -Verarbeitung.
+\end{itemize}
+
+\section*{FEniCS unter Windows}
+
+Die native Ausführung von FEniCS ist ausschließlich auf Linux-Derivaten möglich, was eine direkte Nutzung unter Windows erschwert. Im Folgenden wird eine praxiserprobte Vorgehensweise beschrieben, mit der sich FEniCS dennoch unkompliziert unter Windows verwenden lässt. Das gewählte Verfahren basiert auf der Nutzung von \href{https://www.docker.com/products/docker-desktop/}{\textbf{Docker-Containern}}, welche eine vollständige Linux-Umgebung zur Verfügung stellen und die Ausführung von FEniCS-Skripten unabhängig vom verwendeten Betriebssystem ermöglichen.
+
+\section*{Einrichtung des FEniCS-Containers}
+
+\begin{enumerate}
+    \item \textbf{Dockerfile} \\
+    \begin{verbatim}
+...
+
+# official Ubuntu 22.04 base image
+FROM ubuntu:22.04
+
+# Update package index, install wget, bzip2 and Miniconda
+RUN apt-get update && \
+    apt-get install -y wget bzip2 && \
+    wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh 
+    -O miniconda.sh && \
+    bash miniconda.sh -b -p /opt/conda && \
+    rm miniconda.sh
+	
+# Miniconda to the PATH environment
+ENV PATH="/opt/conda/bin:$PATH"
+
+# Conda to install FEniCS and scientific Python libs
+RUN conda install -c conda-forge fenics matplotlib numpy scipy plotly
+
+# Container working directory
+WORKDIR /app
+...
+    \end{verbatim}
+    
+    Der Ausschnitt der bereitgestellten \texttt{FEnics\_Dockerfile} Datei erstellt einen Ubuntu-Container in dem eine \verb|miniconda|-Umgebung mit entsprechenden Python Bibliotheken installiert wird. Die Datei sollte zusammen mit den zugehörigen Python-Skripten (z.\,B. \texttt{FEniCS\_1D\_ti.py}, \texttt{FEniCS\_2D\_td.py}, \texttt{test\_cases\_FEniCS.py}) in einem Arbeitsverzeichnis liegen (hier direkt im Verzeichnis \href{https://github.com/RadmirG/Master-Arbeit/tree/master/code/InverseHeatSolver/FEniCS_scripts}{code/InverseHeatSolver/FEniCS\_scripts}). \\
+    
+    \item \textbf{Docker-Image bauen:}\\
+    
+    Zum Bauen des Containers kann folgender Befehl beispielsweise in einer \texttt{cmd} Konsole ausgeführt werden:
+    \begin{verbatim}
+    docker build -f FEniCS_Dockerfile -t fenics_env .
+    \end{verbatim}
+    Dieser Befehl erstellt ein Docker-Image mit dem Namen \texttt{fenics\_env}.
+
+    \item \textbf{Container starten und Skript ausführen:}\\
+    Zum Ausführen eines bestimmten Skripts in einer PowerShell Konsole, beispielsweise \texttt{FEniCS\_1D\_ti.py}, kann folgender Befehl verwendet werden:
+    \begin{verbatim}
+    docker run --rm `
+               -v "$(Resolve-Path ..):/workspace" `
+               -w /workspace/FEniCS_scripts `
+               -e PYTHONPATH=/workspace `
+               fenics_env python3 FEniCS_1D_td.py
+    \end{verbatim}
+    In einer \verb|cmd| Konsole sähe der Befehl folgendermaßen aus:
+    \begin{verbatim}
+    docker run --rm
+               -v <FULL\PATH\TO>\Code\InverseHeatSolver:/workspace
+               -w /workspace/FEniCS_scripts
+               -e PYTHONPATH=/workspace 
+               fenics_env python3 FEniCS_1D_td.py
+    \end{verbatim}
+    Damit werden wird der Parent-Path (hier \texttt{/InverseHeatSolver}) als Full-Path aufgelöst, als Arbeitsverzeichnis für den Container gemacht und die Ausgabedateien direkt auf dem Host im Aufrufordner geschrieben.
+    \item \textbf{Hinweise}
+        \begin{itemize}
+            \item \textbf{Dateiaustausch:} Der Parameter \texttt{-v} im obigen Befehl sorgt dafür, dass Änderungen an Skripten und erzeugte Daten sowohl auf dem Windows-System als auch im Container direkt sichtbar sind.
+            \item \textbf{Persistenz:} Der Container wird nach der Ausführung automatisch gelöscht (\texttt{--rm}).
+            \item \textbf{Grafische Ausgaben:} Plots werden wie gewohnt als Dateien (z.\,B. PNG oder EPS) gespeichert und sind nach der Ausführung im Arbeitsverzeichnis auf Windows zugänglich.
+        \end{itemize}
+\end{enumerate}
+
+
+

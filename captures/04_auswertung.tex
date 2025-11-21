@@ -1,0 +1,683 @@
+\chapter{Implementierung und Tests}
+\label{cha:4}
+
+Die Anfangsidee des Vorhaben vorliegender Arbeit bestand darin, ein zweidimensionales zeitabhängiges inverses Problem der Wärmeleitung zu lösen. Im Zuge der Entwicklungen hat es sich herausgestellt, dass man eigentlich ein ganzes Framework als Lösung bereitstellen kann. Diese Entstehung kam durch den üblichen Ansatz zu erst ein einfacheres Problem zu untersuchen. Somit lag zuerst ein eindimensionales stationäres inverses Problem der Wärmeleitung vor. Weitere Fälle kamen in Folge hinzu. Am Ende ist ein Framework entstanden, dass es den Nutzenden ermöglicht, verschiedene Varianten des inversen Problems flexibel zu formulieren. Beispielsweise kann man durch einfache Anpassungen der Eingabedaten ein eindimensionales Problem ohne Zeitabhängigkeit, genauso wie ein komplexeres zweidimensionales zeitabhängiges Problem berechnen lassen. Das Framework ist modular aufgebaut und kann leicht weiterentwickelt werden. Die genaueren Aspekte der Implementierung und deren Herausforderungen mögen im nächsten Abschnitt vorgestellt werden.
+
+\section{Architektur}
+\label{cha:4.1}
+
+Im Laufe der Entwicklungen hast es sich herausgestellt, dass das Schema aus der Abbildung \ref{fig:3.5} im Kontext eines flexiblen Frameworks nicht direkt umsetzbar. Grund dafür ist die spezielle Struktur des vorgenommenen Problems. Bei der Betrachtung des Schema \ref{fig:3.5} ist diese Schwierigkeit nicht offensichtlich, zumindest für den Verfasser nicht. Dies zu erkennen hat es seinen zeitlichen Anspruch genommen und ist hier einer Darstellung Wert. \\
+
+\textbf{Ein Fehlversuch} \\
+
+Den Ausgangspunkt für die praktische Umsetzung des \textit{Lösers} des inversen Problems der Wärmeleitung bildet das Schema aus der Abbildung \ref{fig:3.5}. Die Implementierung für den Fall des stationären eindimensionalen Problems setzte genau dieses Schema um. Aus der anwenderspezifischen Sicht, bestand die Hoffnung ein NN zu trainieren, welches die drei gesuchten Größen direkt liefert, also:
+
+\[
+    g(x) = (a(x), u(x), f(x))^T, \ x \in \Omega \subset \R.
+\]
+
+Mit den Trainingsdaten $\Tilde{\Omega} \subset \Omega$, Messdaten $\hat{x}_i \in \hat{\Omega}$ und passenden Messwerten $(\hat{u}, \hat{f}) \in \{u(\hat{x}_i), f(\hat{x}_i\},  i = 0, ..,  m = |\hat\Omega|$ nimmt die Verlustfunktion folgende Gestalt an 
+
+\begin{align*}
+    \begin{array}{lll}
+        \mathcal{L} & = & \mathcal{L}_\text{D} + \mathcal{L}_\text{PDE} + \mathcal{L}_\text{BC} \\
+        & = & \frac{1}{m} \left( \| \hat{u}_l - \hat{u}\|^2_2 + \| \hat{f}_l - \hat{f} \|^2_2 \right) +  \frac{1}{n}\| - ( \Tilde{a} \Tilde{u}' )' - \Tilde{f_l} \|_{2}^{2} + \frac{1}{2} \| \Tilde{u}_B - \Tilde{u}_{l_{B}} \|_{2}^{2}.
+    \end{array}
+\end{align*}
+
+Die Tests für diesen Fall haben auch gute Resultate gezeigt, sprich die Abstandsnorm der gelernten Wärmeleitfähigkeit $a_l$ zu der analytischen $a$ ist immer kleiner geworden. Wohlgemerkt nur wenn, alle gesuchten Größen $(a(x), u(x), f(x))$ ortsabhängig sind. \\
+
+Sei nun jetzt der eindimensionale zeitabhängige Fall betrachtet. Im Hinblick auf das Schema \ref{fig:3.5} werden am PINN nur die Anzahl der Inputs angepasst 
+
+\[
+    g(x,t) = (a(x), u(x,t), f(x,t))^T, \ (x,t) \in \Omega \times T \subset \R \times \R_{+}.
+\]
+
+Und die Verlustfunktion sieht entsprechend anders als im ersten Fall aus (ohne expliziten Aufzählung der Trainings- Messwert-, Anfangs- und Randwertmengen)
+
+\begin{align*}
+    \begin{array}{lll}
+        \mathcal{L} & = & \mathcal{L}_\text{D} + \mathcal{L}_\text{PDE} + \mathcal{L}_\text{BC} + \mathcal{L}_\text{IC} \\
+        & = & \frac{1}{m} \left( \| \hat{u}_l - \hat{u}\|^2_2 + \| \hat{f}_l - \hat{f} \|^2_2 \right) +  \frac{1}{n}\| \hat{u}_t - ( \Tilde{a} \Tilde{u}' )' - \Tilde{f_l} \|_{2}^{2} \\
+        & + & \frac{1}{2} \| \Tilde{u}_B - \Tilde{u}_{l_{B}} \|_{2}^{2} + \frac{1}{k}\| \Tilde{u}_I - \Tilde{u}_{l_{I}} \|_{2}^{2}.
+    \end{array}
+\end{align*}
+
+Die entsprechenden Tests haben gezeigt, dass trotz der Struktur der Verlustfunktion, lernte das PINN eine zeitabhängige Wärmeleitfähigkeit $a(x,t)$, was nicht zielführend war. Grund dafür ist, dass das PINN $g(x,t)$ selbst raum- und zeitabhängig ist und diese intern weiter auf $a$ propagiert. Also kann es in der Form keine zeitunabhängige Lösungen $a(x)$ liefern. \\
+
+Um dieses Problem zu beheben könnte man in die PINN Struktur auf der Implementierungsebene eingreifen und versuchen die Neuronen, die die zeitliche Abhängigkeit auf den Ausgang $a$ projizieren, ausschalten. Dieser Ansatz wäre sehr aufwendig. Ein eleganterer ist, die Zeitabhängigkeit von $a$ in der Verlustfunktion mit einem extra \textit{Bestraffungsterm} etwa $\mathcal{L}_a = \frac{1}{n}\|\frac{\partial a}{\partial t}\|_{2}^{2}$ zu versehen. Das würde im Allgemeinen jedoch zu \textit{fast} keiner Zeitabhängigkeit führen, das ist durch die Gleichung (\ref{equa:3.16}) bedingt. Eine andere Lösung ist, dass man ein \textit{multioutput} PINN mit Subnetzen definiert. Dieser Ansatz ist tatsächlich geläufig und wird beispielsweise in \cite{Laubscher_2021} diskutiert. Tatsächlich ist Letzteres zur Wahl gefallen, da es eine saubere Trennung zwischen zu lernenden Größen garantiert. Einen inspirierenden Beitrag hat hierzu die Arbeit von A. Tewes \cite{Tewes_2024} geliefert. Jedoch wurde hier die WLG für einen homogenen instationären eindimensionalen Fall und einem Zwischenschritt mit Integration des PDE Residuums über das Intervall $I \subset \R$, gelöst.\\
+
+\textbf{Neuer Ansatz} \\
+
+Die Überlegung das PINN in mehrere Subnetzwerke zu unterteilen würde den Vorteil bringen die Argumente einzelnen Netzwerken getrennt zu übergeben. Bezogen auf das konkrete Problem hier, würden drei Netzwerke entstehen. Die ersten zwei für $u_l(x, t)$ und $f_l(x,t)$ als Interpolationsnetzwerke. Und das dritte ist das PINN selbst für $a(x)$. \\
+
+\begin{figure}[h]
+    \centering       
+        \begin{tikzpicture}[node distance=0.8cm and 0.8cm,
+		ell/.style={draw, ellipse, minimum width=0.5cm, minimum height=0.5cm, fill=blue!5},
+		forward/.style={->, dashed, gray}]		
+		% ---------------------------------------------------------------------------------------
+		% INPUT-LAYER
+		% ---------------------------------------------------------------------------------------
+		\node[ell] (data) {$\hat{\Omega} \times \hat{T}$};
+		\node[ell, below=of data, yshift=0.5cm] (fD) {$f_D$};
+		\node[ell, below=of fD, yshift=0.5cm] (uD) {$u_D$};
+		\node[draw, dashed, rounded corners, fit=(fD) (data) (uD), inner sep=0.2cm, color=YellowGreen] (data_groupbox) {};
+		
+		\node[ell, below=of data_groupbox] (input) {$\Tilde{\Omega} \times \Tilde{T}$};
+		% ---------------------------------------------------------------------------------------
+		% NN FOR f(x)
+		% ---------------------------------------------------------------------------------------
+		\node[block, right=of input, xshift=1cm, yshift=4cm] (nn_f) {NN : $f_l(x,t)$};
+		\node[block, below=of nn_f, xshift=1cm] (bpg_f) {$W_f = W'_f - \lambda \nabla_{W'_f} \mathcal{L}_{f_D}$};
+		\node[block, right=of nn_f] (loss_f) {$\mathcal{L}_{f_D}$};
+		\node[draw, dashed, rounded corners, fit=(nn_f) (bpg_f) (loss_f), inner sep=0.4cm] (groupbox_f) {};
+		% Arrows		
+		\draw[arrow, color=YellowGreen] (fD.east) 
+						-- ([xshift=1cm]fD.east)
+						-- ([xshift=1cm, yshift=-1.73cm]fD.east)
+						-- ([xshift=6.7cm, yshift=-1.73cm]fD.east)
+						-- ([xshift=6.7cm, yshift=1.125cm]fD.east)
+						-- (loss_f.east);
+		\draw[arrow] (nn_f) -- (loss_f);
+		\draw[arrow] (loss_f) -- (bpg_f);
+		\draw[arrow] (bpg_f) -- (nn_f);
+		\draw[arrow, color=YellowGreen] (data) -- (nn_f);		
+		% ---------------------------------------------------------------------------------------
+		% NN FOR u(x)
+		% ---------------------------------------------------------------------------------------
+		\node[block, right=of input, xshift=1cm] (nn_u) {NN : $u_l(x,t)$};
+		\node[block, below=of nn_u, xshift=1cm] (bpg_u) {$W_f = W'_f - \lambda \nabla_{W'_u} \mathcal{L}_{u_D}$};
+		\node[block, right=of nn_u] (loss_u) {$\mathcal{L}_{u_D}$};
+		\node[draw, dashed, rounded corners, fit=(nn_u) (bpg_u) (loss_u), inner sep=0.4cm] (groupbox_u) {};
+		% Arrows
+		\draw[arrow, color=YellowGreen] (uD.east) 
+						-- ([xshift=0.8cm]uD.east)
+						-- ([xshift=-4.82cm, yshift=0.5cm]loss_u.north)
+						-- ([yshift=0.5cm]loss_u.north)
+						-- (loss_u.north);	
+		\draw[arrow] (nn_u) -- (loss_u);
+		\draw[arrow] (loss_u) -- (bpg_u);
+		\draw[arrow] (bpg_u) -- (nn_u);
+		\draw[arrow,  color=YellowGreen] (data.west) 
+						-- ([xshift=-0.4cm]data.west) 
+						-- ([xshift=-4.018cm, yshift=1cm]nn_u.west) 
+						-- ([xshift=-2cm, yshift=1cm]nn_u.west)
+						-- (nn_u);
+		% ---------------------------------------------------------------------------------------
+		% PINN FOR a(x)
+		% ---------------------------------------------------------------------------------------
+		\node[block, right=of input, xshift=1.455cm, yshift=-4cm] (pinn_a) {PINN : $a_l(x)$};
+		\node[block, right=of pinn_a, xshift=0.8cm] (AD) {AD};
+		\node[block, right=of AD] (diff) {$(\Tilde{u}_l)_t, \langle \nabla, \Tilde{a}_l \nabla \Tilde{u} \rangle$};
+		\node[block, below=of pinn_a] (bpg) {$W = W' - \lambda \nabla_{W'} \mathcal{L}$};
+		\node[block, right=of bpg] (loss_a) {$\mathcal{L} = \mathcal{L}_{PDE}$};
+		\node[draw, dashed, rounded corners, fit=(pinn_a) (diff) (bpg) (loss_a), inner sep=0.4cm] (groupbox_a) {};	
+        \node[draw, circle, fill=blue!5, left=of pinn_a, xshift=-0.48cm] (x) {$x$};
+		\node[draw, circle, fill=blue!5, above=of x, yshift=-0.8cm] (t) {$t$};
+		% Arrows
+		\draw[arrow, color=YellowGreen] ([yshift=-4cm]input.north) 
+                		-- (t) 
+                		-- ([xshift=8.2cm]t.east)
+                		-- (diff.north);
+		\draw[arrow] (input.south) 
+                		-- ([yshift=-4cm]input.north)
+                		-- (x)
+                		-- (pinn_a.west);
+		\draw[arrow] (pinn_a) -- (AD);
+		\draw[arrow] (AD) -- (diff);
+		\draw[arrow] (diff) -- (loss_a);
+		\draw[arrow] (loss_a) -- (bpg);
+		\draw[arrow] (bpg) -- (pinn_a);
+		% ---------------------------------------------------------------------------------------
+		% MODELS USE
+		% ---------------------------------------------------------------------------------------	
+		\node[right=of groupbox_f, xshift=0.6cm, yshift=1cm] (use_models) {Use as models};
+		\node[ell, right=of groupbox_f, xshift=1cm] (model_f) {$f_l(x, t)$};
+		\node[ell, right=of groupbox_u, xshift=1cm] (model_u) {$u_l(x, t)$};
+		\draw [thick, decorate, decoration={brace,amplitude=12pt}] ([xshift=2.7cm]groupbox_f.north) -- ([xshift=2.7cm]groupbox_f.south) {};
+		\draw [thick, decorate, decoration={brace,amplitude=12pt}] ([xshift=2.7cm]groupbox_u.north) -- ([xshift=2.7cm]groupbox_u.south) {};			
+		% Arrows
+		\draw[arrow] (input.south) 
+						-- ([yshift=-3.35cm]input.north)
+						-- ([xshift=8cm, yshift=-3.35cm]input.north)
+						-- ([xshift=8cm, yshift=2.625cm]input.north)
+						-- (model_f);	
+		\draw[arrow] (input.south) 
+						-- ([yshift=-3.35cm]input.north)
+						-- ([xshift=8cm, yshift=-3.35cm]input.north)
+						-- ([xshift=8cm, yshift=-1.35cm]input.north)
+						-- (model_u);
+		\draw[arrow] (model_u) -- (AD);
+		\draw[arrow] (model_f.east) 
+						-- ([xshift=1.15cm]model_f.east)
+						-- ([xshift=1.15cm, yshift=-8.89cm]model_f.east)
+						-- (loss_a.east);						
+		\node[draw, dashed, rounded corners, fit=(use_models) (model_f) (model_u) , inner sep=0.2cm] (group_models) {};		
+		% ---------------------------------------------------------------------------------------	
+		\node[draw, rounded corners, fit=(groupbox_f) (groupbox_a) (groupbox_u) , inner sep=0.4cm] (groupbox) {};		
+	\end{tikzpicture}
+        \caption[Das separierte Modelltraining des PINNs des inversen Wärmeleitungsproblems für Wärmeleitfähigkeit]{Das separierte Modelltraining des PINNs des inversen Wärmeleitungsproblems für Wärmeleitfähigkeit. Die NNs für $u_l$ und $f_l$ werden jeweils in eigenem Trainingsloop an den Daten $\hat{\Omega} \times \hat{T}$ und Messwerten $f_D, \ u_D$ angelernt. Danach findet das eigentliche Training des PINN auf der Trainingsmenge $\Tilde{\Omega} \times \Tilde{T}$, wo die vortrainierten Modelle $u_l$ und $f_l$ zum Berechnen des PDE-Residuums eingesetzt werden. Wobei das PINN selbst nur Elemente von $\Tilde{\Omega}$ bekommt. Der grüne Pfeil von dem Knoten $t$ stellt die Konsistenz der Trainingsdaten wieder her und liefert die passenden Zeitwerte für die Auswertung der Ableitungen von $u_l$.}
+    \label{fig:4.1}
+\end{figure}
+
+Der neue Ansatz besteht somit aus drei Minimierungsaufgaben. Genauer bedeutet es, dass die Verlustfunktion \ref{equa:3.13} separiert werden muss. Ein Blick auf die Abbildung \ref{fig:4.1} erklärt diesen Umstand. In der linken oberen Ecke des Schemas sind die Messdaten $\hat{\Omega} \times \hat{T}$ mit der Kardinalität $|\hat{\Omega} \times \hat{T}| = m$ sowie $f_D$ und $u_D$ zu sehen. Diese fungieren als Trainingsdaten für die Interpolationsnetzwerke $f_l$ und $u_l$ ($\hat{u}_l, \hat{f}_l$ ausgewertet an den Trainingspunkten $\hat{\Omega} \times \hat{T}$). Beide werden unabhängig von einander jeweils in eigenem Loop trainiert. Also erhält jedes Interpolator-Netzwerk jeweils die Verlustfunktionen $\mathcal{L}_{f_D}$ und $\mathcal{L}_{u_D}$. Sodass pro Netzwerk folgende Ausdrücke minimiert werden müssen:
+
+\begin{align}
+    \mathcal{L}_{u_\text{D}} = \frac{1}{m} \| \hat{u}_l - u_D\|^2_2   \\
+    \mathcal{L}_{f_\text{D}} = \frac{1}{m} \| \hat{f}_l - f_D \|^2_2
+\end{align}
+
+Beide Funktionen sind aber gerade der Daten-Anteil $\mathcal{L}_{D}$ der Gesamtverlustfunktion (\ref{equa:3.12}), daher muss dieser Anteil bei der Berechnung des Gesamtverlusts nicht mehr berücksichtigt werden. Geht man davon aus, dass die Messdaten auch die Rand- und Anfangswerte enthalten, so fallen auch die Terme $\mathcal{L}_{BC}$ und $\mathcal{L}_{IC}$ aus dem Gesamtverlust des PINNs weg. \\
+
+Wenn das Anlernen von $u_l$ und $f_l$ stattgefunden hat beginnt das eigentliche Training des PINNs $a_l$. Erst hier kommt das AutoDiff-Konzept zum Tragen um die verbliebene Verlustfunktion (PDE-Residuum)
+
+\begin{align}
+    \mathcal{L}_{PDE} = \frac{1}{n}\| (\Tilde{u}_l)_t - \langle \nabla, \Tilde{a} \nabla \Tilde{u}\rangle - \Tilde{f} \|_{2}^{2}
+\end{align}
+
+auszuwerten. Zunächst werden die Ausdrücke $(\Tilde{u}_l)_t, \ \langle \nabla, \Tilde{a} \nabla \Tilde{u}\rangle$ im AD Block (Abb. \ref{fig:4.1}) berechnet. Danach folgt die Auswertung an den Trainingspunkten $\Tilde{\Omega} \times \Tilde{T}$ mit der Kardinalität $|\Tilde{\Omega} \times \Tilde{T}| = n$ und anschließende Backpropagation-Procedere. 
+
+\begin{Bemerkung}
+    In Bezug auf PINNs wird  tatsächlich empfohlen die Trainingspunkte $\tilde{\Omega} \times \tilde{T}$ während des Trainings zu resamplen. Dafür bietet hier eingesetzte Software-Bibliothek DeepXDE entsprechen Funktionalität an. Konkret, werden die Trainingspunkte nach einer gewissen Anzahl von Iterationen wieder neu initialisiert.
+\end{Bemerkung}
+
+Interessant ist, dass bei diesem Ansatz am Ende als Lösung des Problems \ref{def:2.3} drei kontinuierliche Funktionen $u_l$, $a_l$ und $f_l$ vorliegen, die unabhängig von einander differenziert werden können. Ähnlich ist es im analytischen Fall, wo man theoretisch davon ausgeht, dass differenzierbare Funktionen vorliegen müssen um die DGL erfüllen zu können. \\
+
+Aus der praktischen Sicht können die Gewichte einzelner NNs nach dem Training gespeichert und zu beliebigen Zeitpunkten wieder geladen und ausgewertet werden. Die Inhalte dieses Abschnitts bleiben  jedoch recht abstrakt und liefern keine konkrete Informationen und Hinweise zur späteren Wiederverwendung der trainierten Modelle. Gerade diese Aspekte sind entscheidend, wenn es um die Bequemlichkeit der Nutzung eines Frameworks geht. Um diesen Anforderungen gerecht zu werden, ist es unverzichtbar, über die theoretische Grundlage hinauszugehen und auch die praktische Umsetzung zu betrachten. Daher ist es wichtig, im weiteren Verlauf dieses Kapitels auch die konkrete Implementierung näher vorzustellen. Nur so kann nachvollzogen werden, welche Schnittstellen und Routinen zur Verfügung stehen und wie die einzelnen Komponenten ineinandergreifen. 
+
+\subsection{Implementierung}
+
+Die Implementierung wurde in der Programmiersprache Python aufgrund vorhandener Open-Source Bibliotheken durchgeführt. Allem voran diente die deep learning Software-Bibliothek DeepXDE (Anhang \ref{cha:A}) als Grundlage der Implementierung. Neben DeepXDE spielen die Frameworks TensorFlow und Keras eine wesentliche Rolle bei dem eigentlichen ML Prozess. Da bei der Benutzung des implementierten Frameworks nicht ersichtlich ist wie das Zusammenspiel zwischen diesen Bibliotheken stattfindet, ist es Grund genug, es zu in knapper Weise zu beschreiben.
+
+\subsubsection{Beziehung zwischen DeepXDE, TensorFlow und Keras}
+
+Ein wesentliches Merkmal von DeepXDE ist seine Fähigkeit, verschiedene Backend-Engines zur numerischen Berechnung und zum Training neuronaler Netze zu unterstützen. Zu den unterstützten Backends zählen unter anderem TensorFlow und PyTorch. In dieser Arbeit wurde TensorFlow als Backend gewählt. \\
+
+\textbf{TensorFlow} ist eine von Google entwickelte, weit verbreitete Softwarebibliothek im dem ML Bereich. Sie bietet eine umfassende Infrastruktur zur Definition, Optimierung und effizienten Ausführung rechenintensiver Algorithmen auf verschiedenen Hardwareplattformen (CPUs, GPUs, TPUs). TensorFlow arbeitet dabei als \textit{Backend}, d.\,h. als technische Grundlage für die Ausführung und das Training der zugrunde liegenden neuronalen Netze. \\
+
+Um die Entwicklung und Implementierung von Deep-Learning-Modellen für den Anwender zu vereinfachen, wurde \textbf{Keras} als High-Level-API eingeführt. Keras stellt eine intuitive Schnittstelle zum Aufbau, Training und zur Evaluation neuronaler Netze zur Verfügung, indem es die zugrundeliegende Komplexität von TensorFlow kapselt. Seit TensorFlow~2.x ist Keras als \texttt{tf.keras} nahtlos in TensorFlow integriert und bildet die empfohlene Schnittstelle für Deep-Learning-Anwendungen auf Basis von TensorFlow. Praktisch bedeutet dies, dass sämtliche Modellierungs- und Trainingsschritte, die in DeepXDE definiert werden, letztlich über die Keras-API an TensorFlow übergeben und dort ausgeführt werden. \\
+
+Das Zusammenspiel der genannten Pakete lässt sich wie folgt zusammenfassen: DeepXDE übernimmt die domänenspezifische Modellierung des Differentialgleichungsproblems sowie die Formulierung der physikbasierten Verlustfunktion. Für den eigentlichen Aufbau und das Training des neuronalen Netzes nutzt DeepXDE die Funktionalität von Keras, welche die Modellerstellung, Optimierung und das Model-Management kapselt. TensorFlow dient wiederum als Backend, das die numerische Ausführung der Trainings- und Optimierungsprozesse übernimmt und für die effiziente Auswertung der Netzwerkarchitektur auf der Hardware sorgt. \\
+
+Die Struktur dieser Softwarearchitektur ermöglicht eine klare Trennung zwischen domänenspezifischer Problemformulierung (DeepXDE) und generischem maschinellen Lernen (Keras/TensorFlow). Dies trägt wesentlich zur Modularität und Erweiterbarkeit der Implementierung bei.
+
+\subsubsection{Das Framework: InverseHeatSolver}
+
+Das Framework ist objektorientiert aufgebaut. Konkret gibt es sechs Klassen, die miteinander interagieren. Die Abbildung \ref{fig:4.2} spiegelt diese Beziehung in einem UML Diagram wieder. Mit einem kurzen Überblick über die Klassen soll gezeigt werden, welche Funktionalitäten die einzelnen Klassen in sich kapseln. \\
+
+\begin{figure}[h]
+		\centering		
+		\begin{tikzpicture}				
+			\begin{umlpackage}[fill=gray!10, font=\footnotesize, draw=none]{Solver}
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=-3.5cm]{InverseHeatSolver}{
+					history : list \\
+					u\_model : keras \\
+					f\_model : keras \\
+					a\_model : - }{train()} 					
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=-8cm, y=-2cm]{PdeMinimizer}{
+					history : list \\
+					u\_model : keras \\
+					f\_model : keras \\
+					a\_model : keras}{
+					train() \\
+					pde\_loss()}
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=2cm, y=-2]{PdeMinimizerDeepXde}{
+					history : list \\
+					u\_model : keras \\
+					f\_model : keras \\
+					a\_model : dde }{
+					train() \\
+					pde\_loss()}
+					
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=2cm, y=-7cm]{InputAdapter}{
+					a\_net \\
+					time\_dependent \\
+					two\_dim
+					}{call()}
+					
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=-6, y=-7cm]{Interpolator}{
+					input\_dim : int \\
+					hidden\_units : int \\
+					lr : double
+					}{fit(self, x\_obs, y\_obs, ... )}
+				\umlclass[fill=blue!5, rounded corners, font=\footnotesize, x=-3.5, y=-3.5cm]{History}{losses \\ steps}{}
+			\end{umlpackage}			
+			\draw[arrow] (InverseHeatSolver.west) -- ([yshift=1cm]PdeMinimizer.east);
+			\draw[arrow] (InverseHeatSolver.east) -- ([yshift=1cm]PdeMinimizerDeepXde.west);
+			\draw[arrow] (PdeMinimizer.south) -- (Interpolator.north);
+			\draw[arrow] ([yshift=-1cm]PdeMinimizerDeepXde.west) -- (Interpolator.east);
+			\draw[arrow] (PdeMinimizerDeepXde.south) -- (InputAdapter);						
+			\draw[arrow] (PdeMinimizerDeepXde.west) -- (History.east);
+			\draw[arrow] (PdeMinimizer.east) -- (History.west);	
+		\end{tikzpicture}
+		\caption[Das UML-Diagramm des InverseHeatSolvers]{Das UML-Diagramm des InverseHeatSolvers.}
+		\label{fig:4.2}
+	\end{figure}
+
+\textbf{InverseHeatSolver} \\
+
+Diese Klasse stellt den \textit{Entrypoint} des Framworks dar. Sie kann anhand der Eingabe entscheiden welches Problem gerade vorliegt um dann entsprechende Initialisierungen vorzunehmen. Wesentlich sind die Parameter \verb|two_dim| und \verb|time_dependent|, weil davon die Initialisierung der NNs abhängt. Vorausgesetzt dass die Messdaten \verb|obs_dom|, \verb|u_obs| und \verb|f_obs| vorliegen, kann eine Initialisierung des InverseHeatSolvers wie im Listing \ref{lst:ihs_dde} vorgenommen werden. \\
+
+\begin{lstlisting}[style=mypython, 
+    label={lst:ihs_dde},
+    caption={Beispiel einer Initialisierung des InverseHeatSolvers.}]
+domain = {'x_domain': [0, 1, 1000], 'y_domain': None, 't_domain': None}
+nn_dims = {'num_layers': 3, 'num_neurons': 40}
+obs_values = {'dom_obs': obs_dom, 'u_obs': u_obs, 'f_obs': f_obs}
+loss_weights = {'w_PDE_loss': 1/5, 'a_grad_loss': 0}
+learning_rate = 1e-2
+use_deepxde = True
+inv_solver = InverseHeatSolver(domain, nn_dims, obs_values, loss_weights, learning_rate, use_deepxde)
+inv_solver.train(a_iterations=5000, u_iterations=10000, f_iterations=15000, display_results_every=500, save_path="models/1D_ti_dde")
+\end{lstlisting}
+
+Im kurzen Beispiel \ref{lst:ihs_dde} in der Zeile 1 wird der Definitionsbereich \verb|domain| des Problems definiert, hier eindimensional und zeitunabhängig. \verb|nn_dims| (2) stellt die Dimensionalität das PINNs dar, also 3 Lagen mit je 20 Neuronen. \verb|obs_values| (3) ist selbstsprechend. Im ML ist es üblich, dass man die Verlustterme gewichtet um die Beeinflussung einzelner Terme auf den Gesamtverlust vorzunehmen, hier geschieht es mit \verb|loss_weights|(4). \verb|learning_rate| (5) ist die Lernrate, oder die Schrittweite des Gradientenabstiegsverfahrens. \verb|use_deepxde| (6) definiert, ob DeepXDE als Berechnungs-Framework eingesetzt werden soll, oder ein selbst implementiertes (das wird später aufgeklärt). Danach folgt in der Zeile 7 schon die Initialisierung des Objekts selbst und anschließend in der Zeile 8 das Training. \\
+
+\textbf{Interpolator} \\
+
+Wie der Name es schon verrät handelt es sich um Interpolation. Die Klasse basiert ganz auf \texttt{tf.keras} und stellt ein Interpolationsnetzwerk mit variabler Tiefe und zwei \textit{hidden layers} bereit. Die Hauptaufgabe der Klasse ist die Funktionen $u$ und $f$ aus gemessenen Daten zu interpolieren. In dem InverseHeatSolver in der Mathode \texttt{train(...)} wird das Training, wie in der Abbildung \ref{fig:4.1} gezeigt ist, für jede zu Lernende Größe einzeln durchgeführt. \\
+
+\begin{lstlisting}[style=mypython, 
+    label={lst:u_model_train},
+    caption={[Einsatz der Interpolator Klasse im InverseHeatSolve]Einsatz der Interpolator Klasse in dem InverseHeatSolver in der Methode \texttt{learn\_u\_and\_f(...)}. Dabei bezieht sich \texttt{self} auf das instanziierte Objekt des InversHeatSolvers.}]
+self.u_model = Interpolator(self.dimension, lr=self.learning_rate)
+u_loss, u_steps = self.u_model.fit(self.observed_domain, self.u_obs, 
+    iterations=u_iterations, print_every=display_results_every)
+\end{lstlisting}
+
+Ein der Trainings ist im Listing \ref{lst:u_model_train} gezeigt. Die Initialisierung in der Zeile (1) ist klar. Das Fitting (2) an die Daten benutzt im Wesentlichen die Messdaten \texttt{observed\_domain}, \texttt{u\_obs} und die Anzahl der Iterationen \texttt{u\_iterations}. Die Methode \texttt{fit(...)} liefert ein NN das den kleinsten Wert der Verlustfunktion innerhalb des Trainingloops erzeugt hat. \\
+
+Obwohl der Name „Interpolator“ vermuten lässt, dass lediglich eine exakte Anpassung an die gegebenen Datenpunkte erfolgt, handelt es sich mathematisch betrachtet um eine Regressionsaufgabe. Dies wird insbesondere dann relevant, wenn die gemessenen Daten verrauscht sind, wie es in praktischen Anwendungen häufig der Fall ist. Das Netzwerk approximiert in diesem Fall nicht jeden Messpunkt exakt, sondern findet eine glatte Funktion, die den Gesamtdatensatz im Sinne der gewählten Verlustfunktion bestmöglich beschreibt. Somit stellt das Interpolationsnetzwerk ein Werkzeug dar, um auch aus verrauschten Daten die zugrunde liegenden Funktionen $u$ und $f$ zuverlässig zu rekonstruieren (s. \ref{cha:4.2.2_noisy_data}). \\
+
+\textbf{PdeMinimizerDeepXde und InputAdapter} \\
+
+In dem Beschreibungsabschnitt des InverseHeatSolvers wurde ein Flag \texttt{use\_deepxde} erwähnt. Dieser Flag verweist auf die Benutzung der PdeMinimizerDeepXde wenn er \texttt{True} gesetzt ist, ansonsten wird eigene Implementierung \textit{PdeMinimizer} benutzt. \\
+
+Die Schwierigkeit die im Fehlversuch des Abschnitts \ref{cha:4.1} beschrieben wurde liefert das Framework DeepXDE mit. Das heißt, die Möglichkeit Multioutput-Networks zu benutzen ist gegeben, aber nicht die, die es erlaubt die einzelnen Inputs an bestimmte Netzwerke zu verabreichen. Somit ist das Problem \ref{def:2.3} nicht direkt lösbar. Die Kapselung des DeepXDE-Workflows im PdeMinimizerDeepXde soll es zeigen.
+
+\begin{enumerate}
+    \item \textbf{PDE-Residuum $\mathcal{L}_{PDE}$ (\texttt{pde\_loss}):}\\
+    Die DeepXDE-API erwartet eine Callback-Methode, die dem PDE-Residuum entspricht
+    \begin{align*}
+        \texttt{pde\_loss(x, y)} = \mathcal{N}[u(x, t); a(x)] - f(x, t),  \ (x,t) \in \tilde{\Omega}\times \tilde{T}
+    \end{align*}
+    wobei $\mathcal{N}$ den PDE Operator, $u$ die Lösung, $a$ der unbekannte Parameter (Wärmeleitfähigkeit) und $f$ die rechte Seite der PDE beschreiben. \texttt{y} ist der Output des PINNs. In dieser Methode werden auch die interpolierten $u$ und $f$ an $(x, t)$ ausgewertet.
+
+    \item \textbf{PDE-Domain definieren (\texttt{prepare\_domain}):}\\
+    Hier wird festgelegt welche Dimensionalität (\texttt{pinn\_domain}) das Problem hat
+        \begin{itemize}
+            \item Intervalle: \texttt{dde.geometry.Interval(x\_s, x\_e)}
+            \item Rechtecke (2D): \texttt{dde.geometry.Rectangle([x\_s, y\_s], [x\_e, y\_e])}
+            \item Zeitbereiche: \texttt{dde.geometry.TimeDomain(t\_s, t\_e)}
+            \item Raumzeit: \texttt{dde.geometry.GeometryXTime(geom\_domain, time\_domain)}
+        \end{itemize}
+
+    \item \textbf{Definition des Modells (\texttt{prepare\_model}):} \\
+    Diese Methode kapselt folgende Schritte:
+        \begin{itemize}
+            \item[($\lowroman{1}$)] Datensatz (\texttt{data}) kombiniert Domain, PDE sowie Messdaten:
+                \begin{itemize}
+                    \item Stationär: \texttt{dde.data.PDE(pinn\_domain, pde\_loss, ..., obs\_domain)}
+                    \item Zeitabhängig: \texttt{dde.data.TimePDE(pinn\_domain, pde\_loss, ..., obs\_domain)}
+                \end{itemize}
+            \item[($\lowroman{2}$)] Neuronales Netz (\texttt{a\_net}) definieren, etwa mittels:
+                \begin{itemize}
+                    \item \texttt{dde.maps.FNN([input\_dim, layer1, ..., output\_dim], ...)}
+                \end{itemize}
+            \item[($\lowroman{3}$)] PINN-Modell instanziieren:
+                \begin{itemize}
+                    \item \texttt{a\_model = dde.Model(data, a\_net)}
+                \end{itemize}
+        \end{itemize}
+
+    \item \textbf{Kompilieren (Graph erstellen) und Training durchführen:}
+    \begin{itemize}
+        \item \texttt{a\_model.compile(optimizer, lr, loss\_weights)}
+        \item \texttt{a\_model.train(iterations, callbacks)}
+    \end{itemize}
+\end{enumerate}
+
+\begin{Bemerkung}
+    Typischerweise sollten im Schritt 3 zusätzlich die Rand- und Anfangsbedingungen festgelegt werden, diese fallen hier weg, da die Funktionen $u$ und $f$ vorher schon interpoliert sind (solange Messungen am Rand vorhanden sind).
+\end{Bemerkung}
+
+In diesem Setting wird während des Trainings die Callback-Methode \texttt{pde\_loss} aufgerufen und an \texttt{pinn\_domain} ausgewertet. Weil in \texttt{pde\_loss} nach dem AD mitunter \texttt{a\_net} an der ganzen Domain ausgewertet werden muss.  Das heißt, ist die Dimensionalität von \texttt{pinn\_domain} und die des Eingangs von \texttt{a\_net} nicht dieselbe wird ein Fehler geworfen. Dieser Fall tritt auf, wenn \texttt{a\_net} nicht zeitabhängig sein soll.\\
+
+Sei nun \texttt{a\_net} genauer betrachtet, das ist ein NN, das die Art und Weise des zugrundeliegenden Backends erbt. Im vorliegenden Fall ist es TensoFlow, das ist also ein Keras-Modell. Schreibt man nun einen Wrapper, der dem NN vorgibt, wie es sich bezüglich der Eingänge verhalten soll, hat man das Problem gelöst. Diese Aufgabe übernimmt der \textbf{InputAdapter}. Genauer gesagt, der Wrapper überschreibt im Wesentlichen die Call-Methode von \texttt{tf.keras.Model}. \\ 
+
+\begin{lstlisting}[style=mypython, 
+    label={lst:InputAdapter},
+    caption={[Implementierung des InputAdapter zur Steuerung der Input-Dimensionalität des PINNs.]Implementierung des InputAdapter zur Steuerung der Input-Dimensionalität des PINNs. Nur im Falle der zeitlichen Abhängigkeit muss unterschieden werden, welche Inputs das NN bekommt, Zeilen 12 und 15.}]
+class InputAdapter(tf.keras.Model):
+    def __init__(self, a_net, time_dependent=False, two_dim=False):
+        super().__init__()
+        self.time_dependent = time_dependent
+        self.two_dim = two_dim
+        self.regularizer = None
+        self.a_net = a_net
+
+    def call(self, inputs):
+        if not self.time_dependent:
+            a = self.a_net(inputs)
+        elif not self.two_dim and self.time_dependent:
+            x = inputs[:, :1]
+            a = self.a_net(x)
+        else:
+            xy = inputs[:, :2]
+            a = self.a_net(xy)
+        return a
+\end{lstlisting}
+
+Der schritt 3.($\lowroman{3}$) kann mit Benutzung des InputAdapters umgestaltet werden in 
+\begin{itemize}
+    \item[] \texttt{composite\_net = InputAdapter(a\_net, time\_dependent, two\_dim)}
+    \item[] \texttt{a\_model = dde.Model(data, composite\_net)}.
+\end{itemize}
+
+Das ist eine schlanke Implementierung mit der sich das Problem \ref{def:2.3} im Kontext des Frameworks DeepXDE lösen lässt. \\
+
+\textbf{PdeMinimizer} \\
+
+Diese Implementierung erfüllt prinzipiell das Gleiche wie PdeMinimizerDeepXde, jedoch wird hier direkt TensorFlow benutzt. Das heißt der Trainingsprozess wird hier in dem typischen ML Loop ausgeführt und die obere \texttt{call} Methode kann direkt in der Klasse implementiert werden. Diese Implementierung hat mehr einen didaktischen Wert und offenbart die Prozesse die unter der Haube des DeepXDE stattfinden. \\
+
+\begin{Bemerkung}
+    Beide Ausführungen \texttt{PdeMinimizer} und \texttt{PdeMinimizerDeepXde} implementieren auch das Konzept der Regularisierung aus dem Abschnitt \ref{Regularisierung}. Zu beachten ist, dass in DeepXDE nicht die Möglichkeit besteht, die Regularisierungsterme als eigenständige Verlustfunktionsterme einzubinden. Deshalb enthält \texttt{PdeMinimizerDeepXde} in der Verlustfunktion des PDE-Residuums \texttt{pde\_loss(...)} die Terme der Regularisierung, also \texttt{res + a\_grad + gPINN}. Dieser Ansatz ist grundsätzlich nicht falsch, erlaubt aber nicht die Auseinanderhaltung einzelner Verlustfunktionen und somit die Beurteilung, welcher der Verluste wie viel Gewicht an dem Gesamtverlust hat. \\
+
+    Zusätzlich bietet Keras eine Regularisierung über die Gewichte des NNs an. Diese Funktionalität kann für $L^1$ und/oder $L^2$ aktiviert werden. Für alle benutzten NNs wurde \texttt{regularizers.L1L2()} genommen. 
+\end{Bemerkung}
+
+\textbf{History} \\
+
+History ist eine Datenstruktur die während des Trainingsprozesses gesampelt wird und dient zur Grafischen Darstellung der \textit{Lernkurven} (oder Verlustfunktionen) einzelner NNs.
+
+
+\section{Testergebnisse}
+
+In diesem Abschnitt werden einige der durchgeführten Tests gezeigt. Als erstes sollen hier die vier behandelbaren Falle, für die das Framework ausgelegt ist, betrachtet werden. Vor Allem geht es dabei, zu zeigen dass das Framework im Stande ist brauchbare Funktionen für $u$, $f$ und die Wärmeleitfähigkeit $a$ zu liefern. Da die Messdaten für diese Beispiele aus einer Handrechnung stammen (Anhang \ref{app:B}) konnte die Beurteilung der Outputs anhand der $L^2$-Norm durchgeführt werden. \\
+
+%Als nächstes wird ein praxisrelevanter Fall untersucht. Hier wird nun die Wärmequelle $f = 0$ gesetzt und die Tests für instationäre Fälle durchgeführt. Oft ist es so, dass eine Messwertreihe aufgezeichnet wird, nach dem ein Systeminput stattgefunden hat. Beispielsweise wird kurzer Laser Impuls eine Metallplatte erhitzen und erst danach beginnt die Aufzeichnung der Temperaturverteilung. Dieses Szenario wird mit synthetischen Daten nachgebildet. \\
+
+Ein weiterer Test wird die Empfindlichkeit des Lösers auf verrauschte Daten untersuchen. Hier wird es sich zeigen, dass der Löser im Sinne des ML eine Regressionsaufgabe bezüglich der Daten von $u$ und $f$ löst. \\ 
+
+Und der letzte Punkt der Tests nimmt sich der \textit{Hyperparametrierung} an. Das heißt hier werden einigen Parameter des Lösers im Bezug auf die Genauigkeit und die Laufzeit untersucht.
+
+\subsubsection*{Eingesetzte Hardware}
+
+Es ist nicht unerheblich die eingesetzte Hardware zu erwähnen, da hier je nach Art noch Optimierungspotential bezüglich der Trainingszeiten besteht. Die verwendete CPU in allen Testfällen ist: \texttt{Intel i7-7820HQ (2.90GHz)} mit 4 physikalischen und 8 logischen Kernen. TensorFlow wurde  folgendermaßen konfiguriert:
+
+\begin{lstlisting}[style=mypython, 
+    caption={Konfiguration von TesnsorFlow für eine Parallelisierung.}]
+tf.config.threading.set_intra_op_parallelism_threads(4)
+tf.config.threading.set_inter_op_parallelism_threads(2)
+\end{lstlisting}
+
+Dabei ist obere Listing folgendermaßen zu deuten:
+
+\begin{itemize}
+    \item \verb|intra_op_parallelism_threads| (hier: 4) Diese Zahl legt fest, wie viele Threads zur parallelen Abarbeitung von Operationen verwendet werden, die intern parallelisiert werden können. Beispiele solcher Operationen sind Matrixmultiplikationen oder Reduktionen.
+    \item \verb|inter_op_parallelism_threads| (hier: 2) Diese Zahl bestimmt, wie viele Operationen parallel voneinander ausgeführt werden können, also Operationen, die unabhängig voneinander sind und sich nicht gegenseitig blockieren. \\
+\end{itemize}
+
+Diese Einstellung hat sich als relativ optimal herausgestellt und die Hardware nicht übersteuert.
+
+\subsection{Die synthetischen Beispiele aus Anhang B}
+
+In diesem Abschnitt soll \textit{Proof of Concept} vorgeführt werden. Das bedeutet, das Framework für alle betrachteten Fälle zu testen und die Güte der Ergebnisse mit der $L_2$ Norm zu beurteilen. Für die Plausibilität der Ergebnisse wurden händisch gerechnete Beispiele aus dem Anhang \ref{app:B} benutzt. Für alle Fälle wurde hier der DeepXDE Wrapper PdeMinimizerDeepXde  benutzt. Grundsätzlich haben dieselben Test auch mit der eigenen Implementierung PdeMinimizer funktioniert, der Unterschied bestand jedoch in deutlich längeren Laufzeiten, insbesondere für datenintensive zweidimensionale zeitabhängige Fälle, aber der PdeMinimizer hat sein Proof of Concept geliefert. Aus Zeitgründen wurden alle späteren Tests nur mit dem PdeMinimizerDeepXde durchgeführt.
+
+\subsubsection{1D zeitunabhängig}
+\label{case_1}
+
+Der eindimensionale stationäre Fall ist durch die Gleichungen (\ref{equa:B_1}), (\ref{equa:B_2}) und (\ref{equa:B_3}) festgelegt. Für synthetische Messdaten wurden die Funktionen $u(x)$ und $f(x)$ an 25 Äquidistanten Punkten ausgewertet. \\
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.3.a} $\mathcal{L}_u$ der Interpolation von $u(x)$ für 10000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_ti_u_loss_1.eps} }}
+        \subfloat[\label{fig:4.3.b} $\mathcal{L}_f$ der Interpolation von $f(x)$ für 15000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_ti_f_loss_1.eps} }} 
+        \subfloat[\label{fig:4.3.c} Lernkurve $\mathcal{L}_{PDE}$ um $a(x)$ zu lernen, 5000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_ti_a_loss_1.eps} }}
+	\end{center}
+	\caption[Die Verlustfunktionen des eindimensionalen stationären Falls]{Die Verlustfunktionen des eindimensionalen stationären Falls. Trainingszeit beträgt etwa $12.9$ Minuten.}
+	\label{fig:4.3}
+\end{figure}
+
+Die Abbildung \ref{fig:4.3} zeigt die Lernkurven für folgendes Setting:
+\begin{itemize}
+    \item PDE-Domain: $\tilde{\Omega} = [0,1]$ mit 1000 äquidistanten Punkten,
+    \item $NN_u$ und $NN_f$ sind mit $\{2, 20\}$ und PINN mit $\{2, 10\}$ dimensioniert.
+    \item Lernrate für alle NNs ist $\lambda = 10^{-2}$.
+\end{itemize}
+Die erzielten Ergebnisse zeigt die Abbildung \ref{fig:4.4}. Die gemeinsame Trainingszeit betrug $12.9$ Minuten. Dabei wurden folgende Normabstände auf einer Testmenge $X_t$ mit 1000 äquidistanten Punkten erzielt: $\|u(X_t) - u_l(X_t)\|_{L^2} \approx 1.036 \cdot 10^{-04}$, $\|a(X_t) - a_l(X_t)\|_{L^2} \approx 4.1 \cdot 10^{-03}$ und $\|f(X_t) - f_l(X_t)\|_{L^2} \approx 1.56 \cdot 10^{-03}$. Diese Ergebnisse deuten auf eine Normkonvergenz hin und die optische Beurteilung des Ergebnisses lässt sagen, dass die gelernte Kurve $a_l$ der gesuchten Wärmeleitfähigkeit $a$ sehr stark nahe kommt. 
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=\textwidth]{images/04/04.2/1D_ti.pdf}
+	\caption[Die Lösung des eindimensionalen stationären Problems der inversen Wärmeleitung]{Die Lösung des eindimensionalen stationären Problems der inversen Wärmeleitung. Die gelernten Kurven $u$ und $f$ wurden an 25 äquidistanten Punkten $\{\tilde{x}_i, \tilde{u}_i, \tilde{f}_i\}$ interpoliert. Das Ergebnis des PINN lieferte $\|a(X_t) - a_l(X_t)\|_{L^2} \approx 4.1\cdot10^{-03}$, ausgewertet an der Testmenge  $X_t$ mit 1000 äquidistanten Punkten.}
+	\label{fig:4.4}
+\end{figure}
+
+\subsubsection{1D zeitabhängig}
+\label{case_2}
+
+Referenzen hier sind die Funktionen \ref{equa:B_4}, \ref{equa:B_5} und aufgrund der Ortsabhängigkeit der Wärmeleitfähigkeit wieder die Funktion \ref{equa:B_2}. Das sind gleich strukturierte Funktionen wie oben nur das $u$ und $f$ mit einer zeitlich abfallender Komponente $e^{-t}$ komponiert sind. Für physikalische Systeme ist es typisch, dass eine Anregung exponentiell mit der Zeit abfällt. \\
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.5.a} $\mathcal{L}_u$ der Interpolation von $u(x, t)$ für 20000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_td_u_loss_1.eps} }}
+        \subfloat[\label{fig:4.5.b} $\mathcal{L}_f$ der Interpolation von $f(x,t)$ für 25000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_td_f_loss_1.eps} }} 
+        \subfloat[\label{fig:4.5.c} Lernkurve $\mathcal{L}_{PDE}$ um $a(x)$ zu lernen, 20000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/1D_td_a_loss_1.eps} }}
+	\end{center}
+	\caption[Die Verlustfunktionen des eindimensionalen instationären Falls]{Die Verlustfunktionen des eindimensionalen instationären Falls. Der Verlauf von $\mathcal{L}_{PDE}$ bleibt ab ca 1800 Iteration bei einem relativ konstantem Wert von $1.2 \cdot 10^{-3}$, also konnte die Trainingsphase für $a$ schon bei 1/3 der Iterationen abgebrochen werden. Die Gesamttrainingszeit lag bei etwa $26.41$ Minuten.}
+	\label{fig:4.5}
+\end{figure}
+
+Die in der Abbildung \ref{fig:4.5} dargestellten Verlustfunktionen wurden mit folgendem Setting erzielt:
+\begin{itemize}
+    \item Messungen: 5500 Punkttripels $\{\hat{u}, \hat{f}, (\hat{x}, \hat{t}_j)\}$ äquidistant über die Geometrie und Zeit verteilt,
+    \item PDE-Domain: $\tilde{\Omega} = [0,1]$ mit 500 und $\tilde{T} = [0,6]$ mit 100 äquidistanten Punkten,
+    \item $NN_u$ und $NN_f$ sind mit $\{2, 20\}$ und PINN mit $\{3, 20\}$ dimensioniert.
+    \item Lernrate für alle NNs ist $\lambda = 10^{-2}$. \\
+\end{itemize}
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.6.a} Interpolierten Funktionen für eindimensionalen instationären Fall basierend auf 5500 Messpunkten von $u$ und $f$]{{\includegraphics[width=\textwidth]{images/04/04.2/1D_td_u_f.pdf} }} \\
+        \subfloat[\label{fig:4.6.b} Die Lösung $a_l$ des inversen Wärmeleitungsproblems im eindimensionalen instationären Fall ist mit blau dargestellt. Die exakte Wärmeleitfähigkeit $a$ ist zum Vergleich rot-punktiert abgebildet.]{{\includegraphics[width=\textwidth]{images/04/04.2/1D_td_u_only.pdf} }} 
+	\end{center}
+	\caption[Die Lösung des inversen Wärmeleitungsproblems für einen instationären eindimensionalen Fall]{Die Lösung des inversen Wärmeleitungsproblems für einen instationären eindimensionalen Fall. Alle Funktionen wurden an $X_t = [0,1] \times [0,6] = T_t$ mit 1000 in $X_t$ und 100 in $T_t$ äquidistanten Punkten ausgewertet. Der Normabstand der Lösung beträgt $\|a(X_t) - a_l(X_t)\|_{L^2} \approx 6.47 \cdot 10^{-04}$.}
+	\label{fig:4.6}
+\end{figure}
+
+In der Abbildung \ref{fig:4.6.a} sind die Ergebnisse für Interpolationen für $u$ und $f$ als räumliche Kurven über das Testintervall $X_t$ (1000 Punkte) und Testzeit $T_t$ (100 Punkte), jeweils  äquidistant aufgelöst. Die Abbildung \ref{fig:4.6.b} zeigt $u$ an $X_t$ ausgewertet. Die zugehörigen Normabstände betragen: $\|u_t - u_{l_t}\|_{L^2} \approx 1.18 \cdot 10^{-06}$, $\|a(X_t) - a_l(X_t)\|_{L^2} \approx 6.47 \cdot 10^{-04}$ und $\|f_t - f_{l_t}\|_{L^2} \approx 3.003 \cdot 10^{-03}$. Dieser Fall gehört zu dem, wo die Herangehensweise mit dem InputAdapter ihren Beitragt zur Lösung leistet. \\
+
+Durch eine zeitliche Auflösung liegt in diesem Fall eine viel größere Anzahl an Trainingspunkten vor, was die Güte der Lösung $u$ beeinflusst. Vergleicht man die Normabstände für beide Fälle miteinander, so liegt der Unterschied um eine Potenz größer für den zeitabhängigen Fall vor. Besonders gut ist dieser unterschied auch optisch zu sehen, in der Abbildung \ref{fig:4.6.b} schmiegt die gelernte Funktion $a_l$ viel näher an die von $a$ als in der Abbildung \ref{fig:4.4}. 
+
+\subsubsection{2D zeitunabhängig}
+\label{case_3}
+
+Zur Beurteilung des stationären zweidimensionalen Falls wurden die Funktionen \ref{equa:B_6} bis \ref{equa:B_7} herangezogen. Für einen Trainingsdurchlauf aus der Abbildung \ref{fig:4.7} wurde folgendes Setting gesetzt:
+
+\begin{itemize}
+    \item Messungen: 3025 Punkttripels $\{\hat{u}, \hat{f}, (\hat{x}, \hat{y})\}$ äquidistant über die Geometrie verteilt.
+    \item PDE-Domain: $\tilde{\Omega} = [0,1] \times [0,1]$ mit jeweils 500 äquidistanten Punkten, also 250000 Trainingspunkte.
+    \item $NN_u$ und $NN_f$ sind mit $\{2, 20\}$ und PINN mit $\{3, 30\}$ dimensioniert.
+    \item Lernrate für alle NNs ist $\lambda = 10^{-2}$. \\
+\end{itemize}
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.7.a} $\mathcal{L}_u$ der Interpolation von $u(x, y)$ für 25000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_ti_u_loss_1.eps} }}
+        \subfloat[\label{fig:4.7.b}$\mathcal{L}_f$ der Interpolation von $f(x,y)$ für 35000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_ti_f_loss_1.eps} }} 
+        \subfloat[\label{fig:4.7.c} Lernkurve $\mathcal{L}_{PDE}$ um $a(x, y)$ zu lernen, 25000 Iterationen..]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_ti_a_loss_1.eps} }}
+	\end{center}
+	\caption[Die Verlustfunktionen des zweidimensionalen stationären Falls]{Die Verlustfunktionen des zweidimensionalen stationären Falls. Die Gesamttrainingszeit lag bei etwa $31.22$ Minuten.}
+	\label{fig:4.7}
+\end{figure}
+
+Die erreichten Ergebnisse in diesem Fall sind in der Abbildung \ref{fig:4.8} dargestellt. Optisch ist zu erkennen, dass die Wärmeleitfähigkeit $a$ an den Ecken des Gebiets $\Omega = [0, 1] \times [0,1]$ auf Null abfällt, was in  der originalen Abbildung \ref{fig:B_3} nicht zu beobachten ist. Eine Mögliche Erklärung dieses Verhaltens könnte so lauten: In diesem konkreten Fall ist es bekannt, dass $\nabla u = 0$ und $f = 0$ in den Ecken des Gebiets sind. Also erfüllt jedes $a$ das PDE-Residuum $-\langle \nabla a \nabla \bar{0} \rangle - \bar{0}$. Die einfachste Wahl wäre $a$ auch auf Null zu setzen. Klar ist aber, das Verfahren ist nicht eingeschränkt, was die Wahl von $a$ in den Ecken in diesem konkreten Fall anbetrifft.
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{images/04/04.2/2D_ti.pdf}
+	\caption[Lösung des inversen Problems für zweidimensionalen stationären Fall]{Lösung des inversen Problems für zweidimensionalen stationären Fall. Die erreichten Fehlerabstände ausgewertet auf einem Gitter von $1000 \times 1000$ Punkten erreichten: $\|u-u_l\|_{L^2} \approx 1.9 \cdot 10^{-3}$, $\|f - f_l\|_{L^2} \approx 5.33 \cdot 10^{-2}$ und $\|a-a_l\|_{L^2} \approx 9.15 \cdot 10^{-2}$.}
+	\label{fig:4.8}
+\end{figure}
+
+\subsubsection{2D zeitabhängig}
+\label{case_4}
+
+Für diesen Fall wurden die Funktionen (\ref{equa:B_9}) und (\ref{equa:B_9}) herangezogen. Ähnlich wie im Beispiel \ref{case_3}, sind es von der Struktur her, dieselben Funktionen, die aber mit einer zeitlich abfallenden Komponente $e^{-t}$ versehen sind. Die Verlustfunktionen zu diesem Test sind in der Abbildung \ref{fig:4.9} zu sehen, dabei wurde der Löser folgendermaßen parametriert:
+
+\begin{itemize}
+    \item Messungen: 166375 Punkttripels $\{\hat{u}, \hat{f}, (\hat{x}, \hat{y},\hat{t})\}$ äquidistant über die Geometrie und Zeit verteilt.
+    \item PDE-Domain: $\tilde{\Omega} \times \tilde{T} = [0,1] \times [0,1] \times [0,6]$ mit jeweils 50 äquidistanten Punkten.
+    \item $NN_u$ und $NN_f$ sind mit $\{2, 20\}$ und PINN mit $\{3, 30\}$ dimensioniert.
+    \item Lernrate für alle NNs ist $\lambda = 10^{-2}$. \\
+\end{itemize}
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.9.a} Verlustfunktion der Interpolation von $u$ für 35000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_td_u_loss_2.pdf} }}
+        \subfloat[\label{fig:4.9.b} Verlustfunktion der Interpolation von $f$ für 40000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_td_f_loss_2.pdf} }} 
+        \subfloat[\label{fig:4.9.c} Verlustfunktion der Interpolation von $a$ für 10000 Iterationen.]{{\includegraphics[width=0.34\textwidth]{images/04/04.2/2D_td_a_loss_2.pdf} }}
+	\end{center}
+	\caption[Die Verlustfunktionen des zweidimensionalen instationären Falls]{Die Verlustfunktionen des zweidimensionalen instationären Falls. Das Training für $a$ ist bei etwa 6000 Iterationen ist auskonvergiert. Die Gesamttrainingszeit lag bei etwa $121.24$ Minuten.}
+	\label{fig:4.9}
+\end{figure}
+
+Die Ergebnisse dieses Tests sind in der Abbildung \ref{fig:4.10} gezeigt. Die Graphen gelernter Funktionen $u(x, y, t)$ und $f(x,y,t)$ sind zum Zeitpunkt $t=0$ ausgewertet. Man beobachtet auch hier ein ähnliches Verhalten von $a$ wie in dem stationären Fall \ref{case_3}. Die Vermutung hier das Verhalten von $a$ zu deuten, bleibt dieselbe wie oben. \\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=0.9\textwidth]{images/04/04.2/2D_td.pdf}
+	\caption[Lösung des inversen Wärmeleitungsproblems für den zweidimensionalen instationären Fall]{Lösung des inversen Wärmeleitungsproblems für den zweidimensionalen instationären Fall. Die Fehlerabstände ausgewertet auf einem Raum-Zeit-Gitter von $100 \times 100 \times 100$ Punkten betragen: $\|u-u_l\|_{L^2} \approx 1.17 \cdot 10^{-2}$, $\|f - f_l\|_{L^2} \approx 7.53 \cdot 10^{-1}$ und $\|a-a_l\|_{L^2} \approx 5.4 \cdot 10^{-2}$.}
+	\label{fig:4.10}
+\end{figure}
+
+Abschließend lässt sich festhalten, dass in allen in diesem Abschnitt betrachteten Beispielen ein Konvergenzverhalten hinsichtlich der $L^2$-Norm beobachtet werden konnte. Diese numerischen Resultate werden durch den optischen Vergleich der exakten und gelernten Funktionen bekräftigt. Auffällig ist, dass in den instationären Fällen die Verlustfunktionen viel frühere und vor allem stabilere MSE-Konvergenz, also ohne starken Ausreißern, als in den instationären Fällen zeigen. Dieses Verhalten ist der größeren Trainingsmenge zu verdanken, die durch die feine zeitliche Auflösung der Daten entsteht. Dadurch stehen dem Netzwerk deutlich mehr Informationspunkte zur Verfügung, was zu einer verbesserten Approximation und einer zuverlässigeren Rekonstruktion der gesuchten Funktionen führt, insbesondere der Wärmeleitfähigkeit $a$. Es ist zu erwarten, dass sich die Genauigkeit der Rekonstruktion durch eine gezielte Optimierung der Hyperparameter weiter verbessern lässt. Ein weiterer Aspekt besteht darin, dass sämtliche Berechnungen ohne zusätzliche Regularisierung durchgeführt wurden, wodurch die Robustheit der Methodik gegenüber der Überanpassung etwas heraussticht. 
+
+%\subsection{Instationäre 1D und 2D Fälle  für $f=0$}
+
+%In diesem Test wird ein praxisnahes Szenario simuliert, bei dem die Wärmequelle $f$ nicht explizit bekannt ist oder nicht in funktionaler Form gemessen werden kann. Solche Situationen treten häufig in realen Anwendungen auf, etwa wenn ein physikalischer Impuls – wie ein Laserpuls – zur Erhitzung eines metallischen Körpers verwendet wird. In solchen Fällen lässt sich die Quelle nicht direkt als wohldefinierte Funktion beschreiben, sondern wirkt lediglich als lokalisierter Energieeintrag. Das inverse Problem muss daher ohne explizite Kenntnis von $f$ gelöst werden, was die Rekonstruktion der Wärmeleitfähigkeit $a(x,y)$ den realitätsnahen Bedingungen besonders nahe kommt. Dabei sind es immer kontinuierliche Fälle, da man die resultierende Temperaturverteilung über ein bestimmtes Zeitintervall aufzeichnet. \\
+
+%In diesem Abschnitt wurden die Funktionen der Wärmeleitfähigkeit $a$ (\ref{equa:B_2}) und (\ref{equa:B_7}) als Eingangsparameter für eine in FEniCS berechnete Lösung benutzt. Diese Lösungen werden in einer Datei gespeichert um dann in dem \texttt{InverseHeatSolver} als Datengrundlage benutzt zu werden.
+
+%\subsubsection*{Eindimensional}
+
+%\subsubsection*{Zweidimensional}
+
+\subsection{Test an verrauschten Daten}
+\label{cha:4.2.2_noisy_data}
+
+Ein zentraler Aspekt bei der praktischen Anwendung inverser Methoden ist die Robustheit des Lösungsansatzes gegenüber Messrauschen. In realen Szenarien sind sowohl Temperaturdaten $u$ als auch ggf. bekannte Wärmequelle $f$ typischerweise mit Unsicherheiten behaftet, z.B. infolge begrenzter Messgenauigkeit, Sensorrauschen oder unvollständiger Modellierung physikalischer Effekte. In diesem Test soll untersucht werden, wie sich ein Rauschen in den Daten auf die Rekonstruktion der Wärmeleitfähigkeit $a$ auswirkt. \\
+
+Der entwickelte \texttt{InverseHeatSolver} verzichtet auf den Einsatz vorgelagerter Filtermechanismen, wie sie etwa in der klassischen Signalverarbeitung üblich sind. Stattdessen wird das zugrundeliegende Regressionsproblem direkt durch die Minimierung einer geeigneten Verlustfunktion adressiert. Insbesondere ist es der Interpolationsschritt für die Funktionen $u$ und $f$, der diese Aufgabe übernimmt. Im \texttt{Interpolator} kommt dabei nativ die mittlere quadratische Abweichung (MSE) des Keras-Frameworks als Verlustfunktion zum Einsatz, welche äquivalent zur Methode der kleinsten Quadrate ist. Diese Vorgehensweise stellt somit explizit eine Regressionsmethode dar. Diese Eigenschaft des \texttt{Interpolator} kommt bei Fehlerbehafteten Daten zum Tragen, was durch folgende Beispiele bekräftigt wird.  \\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=0.9\textwidth]{images/04/04.2/1D_td_noisy.pdf}
+	\caption[Beispiel mit verrauschten Daten (eindimensional und zeitabhängig)]{Ein Beispiel mit verrauschten Daten (eindimensional und zeitabhängig), wo $u(x,t)$ mit $\varepsilon_u = 0,005$ und $f(x,t)$ mit $\varepsilon_f = 0,05$ Rauschen behaftet ist.}
+	\label{fig:4.11}
+\end{figure}
+
+Die Abbildung \ref{fig:4.11} zeigt einen Fall mit Datenrauschen an $u$ und $f$. Das Rauschen wurde mit der Standardnormalverteilung von \texttt{numpy.random.randn} erzeugt und entsprechend skaliert, in diesem Fall ist die Temperaturverteilung $u$ mit $\varepsilon_u = 0.005$ und die Wärmequelle $f$ mit $\varepsilon_f = 0.05$ behaftet. Die Skalierung des Rauschens wurde entsprechend des Definitionsbereichs jeweiliger Datenwerte gewählt, was eine zu starke Streuung vermeidet. \\
+
+In der Abbildung \ref{fig:4.12} sind die Ergebnisse zu obigen Daten dargestellt. Diese Ergebnisse wurden mit selben Setting wie in dem Test \ref{case_2} erstellt. Zusätzlich wurde hier die Regularisierung mitbenutzt und zwar die Tikhonov-Regularisierung (\ref{equa:Tikhonov_reg}) und die gPINN-Regularisierung (\ref{equa:gPINN_reg}). \\
+
+\begin{figure}[!h]
+	\begin{center}
+        \subfloat[\label{fig:4.12.a} Die regressierten Funktionen für eindimensionalen instationären Fall basierend auf 5500 verrauschten Messpunkten von $u$ und $f$]{{\includegraphics[width=\textwidth]{images/04/04.2/1D_td_noisy_result.pdf} }} \\
+        \subfloat[\label{fig:4.12.b} Die zugehörige Lösung $a_l$ (blau) die aus den Daten mit Rauschen rekonstruiert worden gegenüber der exakten Wärmeleitfähigkeit $a$ (rot-punktiert).]{{\includegraphics[width=\textwidth]{images/04/04.2/1D_td_noisy_result_a.pdf} }} 
+	\end{center}
+	\caption[Die Lösung des inversen Problems für den eindimensionalen instationären Fall an verrauschten Daten]{Die Lösung des inversen Problems für den eindimensionalen instationären Fall an verrauschten Daten. Alle Funktionen wurden an $X_t = [0,1] \times [0,6] = T_t$ mit 1000 in $X_t$ und 100 in $T_t$ äquidistanten Punkten ausgewertet. Der Normabstand der Lösung beträgt $\|a(X_t) - a_l(X_t)\|_{L^2} \approx 3.84 \cdot 10^{-03}$.}
+	\label{fig:4.12}
+\end{figure}
+
+In diesem Test erreichten $L^2$-Normabstände, ausgewertet an der gleichen Punktmenge wie im Test \ref{case_2}, folgende Werte: $\|u_t - u_{l_t}\| \approx 2.53 \cdot 10^{-6}$, $\|a(X_t) - a_l(X_t)\| \approx 3.84 \cdot 10^{-3}$ und $\|f_t - f_{l_t}\| \approx 2.35 \cdot 10^{-5}$. Während der Fehler für $u$ und $a$ etwa dieselbe Größenordnung hat, ist der Fehler für $f$ um zwei Potenzen kleiner als im Test \ref{case_2}. \\
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        \diagbox{Error}{Noise} & \makecell{$\varepsilon_u = 0$ \\ $\varepsilon_f = 0$} & \makecell{$\varepsilon_u = 0.005$ \\ $\varepsilon_f = 0.05$} & \makecell{$\varepsilon_u = 0.008$ \\ $\varepsilon_f = 0.08$} & \makecell{$\varepsilon_u = 0.01$ \\ $\varepsilon_f = 0.1$} \\
+        \hline
+        $\|u_t - u_{l_t}\|$ & $9.28 \cdot 10^{-7}$ & $2.53 \cdot 10^{-6}$ & $2.02 \cdot 10^{-6}$ & $ 2.17 \cdot 10^{-7}$ \\
+        \hline
+        $\|f_t - f_{l_t}\|$ & $6.45 \cdot 10^{-6}$ & $2.35 \cdot 10^{-5}$ & $4.26 \cdot 10^{-5}$ & $5.77 \cdot 10^{-5}$ \\
+        \hline
+        $\|a - a_l\|$ & $6.16 \cdot 10^{-4}$ & $3.84 \cdot 10^{-3}$ & $2.08 \cdot 10^{-3}$ & $2.06 \cdot 10^{-3}$ \\
+        \hline 
+        \hline 
+        Runtime & 30.81 min & 30.01 min & 31.18 min & 31.58 min\\
+        \hline
+    \end{tabular}
+    \caption[Fehlerwerte der Lösungen für verschieden verrauschte Messdaten in eindimensionalen instationären Fall]{Fehlerwerte der Lösungen für verschieden verrauschte Messdaten von $\hat{u}$ und $\hat{f}$ in eindimensionalen instationären Fall. Dabei wurden in allen Fällen die exakten und die gelernten Funktionen an einer äquidistanten Punktmenge $X_t \times T_t = [0,1] \times [0, 6]$ mit 1000 Punkten in $X_t$ und 100 in $T_t$ ausgewertet. Zusätzlich ist für jeden Fall auch die Laufzeit angegeben. Der Fehler wurden mit der $L^2$-Norm gemessen. }
+    \label{tab:4.1}
+\end{table}
+
+Das obige Beispiel motivierte einen weiteren Test zu erstellen. Im nächsten Schritt wurde geschaut wie der Löser auf eine stufenweise Erhöhung des Datenrauschens reagiert. Dafür wurde das Rauschen stufenweise bis zu $10\%$ des Wertebereichs der Daten erhöht. Die somit entstandene Tabelle \ref{tab:4.1} gibt die Rauschempfindlichkeit des Lösers in Bezug auf die Rekonstruktion der Wärmeleitfähigkeit $a$ an. Alle Ergebnisse wurden bis auf den Rauschanteil mit demselben Setting wie oben erstellt.\\
+
+Die Ergebnisse in Tabelle \ref{tab:4.1} zeigen, dass der Löser auch bei zunehmendem Messrauschen stabile Rekonstruktionen liefert. Der Fehler in $a$ steigt mit dem Rauschanteil zwar an, bleibt aber auch für $10\%$ Rauschen in einem akzeptablen Bereich. Die Fehler in $u$ und $f$ zeigen ein vergleichbares Verhalten. Die Laufzeiten variieren mit dem Rauschanteil nur geringfügig, obwohl für alle Tests die gleiche Anzahl an Trainingspunkten verwendet wurde. Die Resultate belegen, dass die gewählte Regressionsmethode in Kombination mit Regularisierung in der Lage ist, das zugrundeliegendes inverses Problem auch an verrauschten Daten zu lösen.
+
+\subsection{Hyperparametersuche}
+
+Die Hyperparametersuche ist der Prozess zur Auswahl optimaler Modellparameter, die nicht durch Training gelernt werden. Beispielsweise ist es die Anzahl der Schichten, Neuronen pro Schicht, Lernrate oder die Gewichte einzelner Verlustfunktionen. Das sind einige typische ML Parameter. Aus der Sicht des inversen Problems ist es auch interessant zu schauen wie sich der Löser im Bezug auf Datenknappheit verhält. Konkret will man wissen, wie die Güte der Lösung gegenüber der Datenreduktion sich entwickelt. Eben die Datenempfindlichkeit soll als erstes untersucht werden. \\
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|c|c|c|}
+        \hline
+        \diagbox{Error}{DP} & 11 & 15 & 21 & 25 & 31 \\
+        \hline
+        $\Delta_u$ & $4.4\cdot 10^{-1}$ & $1.33 \cdot 10^{-1}$ & $1.26 \cdot 10^{-1}$ & $1.87 \cdot 10^{-1}$ & $5.34 \cdot 10^{-1}$\\
+        \hline
+        $\Delta_f$ & $3.07$ & $1.84$ & $8.35 \cdot 10^{-1}$ & $1.14$ & $1.18$\\
+        \hline
+        $\Delta_a$ & $2.1 \cdot 10^{-1}$ & $1.34 \cdot 10^{-1}$ & $2.34 \cdot 10^{-1}$ & $2.35 \cdot 10^{-1}$ & $1.31 \cdot 10^{-1}$\\
+        \hline 
+        \hline 
+        RT & 33.56 min & 45.41 min & 51.68 min & 52.45 min & 54 min\\
+        \hline
+    \end{tabular}
+    \caption[Untersuchung des Einflusses der Anzahl von Datenpunkten, 2D, instationär.]{Untersuchung des Einflusses der Anzahl von Datenpunkten (DP), zweidimensionaler instationärer Fall. Hier bezeichnet DP die Anzahl der äquidistanten Punkte in jede Koordinatenrichtung von $\hat\Omega \times \hat{T}$. RT bezeichnet die Laufzeit für das Training und $\Delta$ den Fehler, gemessen in der $L^2$-Norm.}
+    \label{tab:4.2}
+\end{table}
+
+Die Tabelle \ref{tab:4.2} gibt die Datenabhängigkeit des Lösers an, dabei wurden die Ergebnisse mit folgendem Setting erzielt: 
+
+\begin{itemize}
+    \item PDE-Domain: $\tilde{\Omega} \times \tilde{T} = [0,1] \times [0,1] \times [0,2]$ mit jeweils 100 äquidistanten Punkten in Raumauflösung und 5 Zeitschritte gesetzt.
+    \item Für jeden Fall wurden die Messdaten mit $\varepsilon_u = 0.002$, $\varepsilon_f = 0.02$ als Rauschen versehen.
+    \item $NN_u$ und $NN_f$ und PINN sind mit $\{3, 30\}$ dimensioniert.
+    \item Lernrate für alle NNs ist $\lambda = 10^{-2}$. 
+    \item Regularisiert mit Tikhonov-Regularisierung (\ref{equa:Tikhonov_reg}) und mit gPINN-Regularisierung (\ref{equa:gPINN_reg}). 
+    \item Anzahl der Iterationen: $I_u = 15000$, $I_f = 25000$ und $I_a = 7000$\\
+\end{itemize}
+
+In der Tabelle \ref{tab:4.2} ist zu erkennen, dass mit der steigenden Datenanzahl die Lösungen nicht unbedingt stark qualitativ besser sind. Im Vergleich zu Test \ref{case_4} (ohne Regularisierung) hat der Löser bei einer Datenmenge von 166375 Punkten eine Genauigkeit für die Wärmeleitfähigkeit von $\Delta_a \approx 5.4 \cdot 10^{-2}$ in der Zeit von 121.24 Minuten erreicht. Gemessen an der Datenmenge zu dem letzten Fall hier, ist es ein Verhältnis von mehr als 1:10, lässt sich sagen, dass das Ergebnis an vielen Daten nicht signifikant besser ausfällt. \\
+
+Als nächstes soll nun die Empfindlichkeit der Wärmeleitfähigkeit zu der Dimensionierung der NNs untersucht werden. 
+Zu hervorzuheben ist, dass die NNs für $u_l$, $f_l$ vortrainiert sind und für jeden Durchlauf dieses Tests gleich blieben. Das heißt es wird nur auf die Dimensionierung des PINNs geschaut und auf die daraus resultierende Empfindlichkeit $\Delta_a$ in $L^2$-Norm der Lösung $a_l$ zur exakten Funktion $a$. Bedingt durch lange Laufzeiten zum Anlernen des PINNs wurde dieser Test für eindimensionalen instationären Fall durchgeführt. Die NNs für $u_l$ und $f_l$ sind an Verrauschten Daten mit $\varepsilon_u = 0.005$ und $\varepsilon_f = 0.05$ mit 5500 Punkttripels $\{\hat{u}, \hat{f}, (\hat{x}, \hat{t}_j)\}$ trainiert worden und liefern eine Genauigkeit von $\Delta_u \approx 2.53 \cdot 10^{-6}$ und $\Delta_f \approx 2.35 \cdot 10^{-5}$, gemessen in der $L^2$-Norm. Die Parameter des PINN sind: PDE-Domain: $\tilde{\Omega} = [0,1]$ mit 15 und $\tilde{T} = [0,2]$ mit 50 äquidistanten Punkten, Lernrate $\lambda = 10^{-2}$ und 5000 Iterationen. Somit wird nur die Anzahl der Layers und Neurone variiert. Die Ergebnisse sind in der Tabelle \ref{tab:4.3} angegeben.\\
+
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        \diagbox{Layers}{Neurons} & 10 & 20 & 30 & 40  \\
+        \hline
+        2 & $4.48\cdot 10^{-3}$ & $4.62 \cdot 10^{-3}$ & $4.57 \cdot 10^{-3}$ & $4.53 \cdot 10^{-3}$ \\
+        \hline
+        3 & $4.56 \cdot 10^{-3}$ & $4.57 \cdot 10^{-3}$ & $4.32 \cdot 10^{-3}$ & $4.28 \cdot 10^{-3}$ \\
+        \hline
+        4 & $4.46 \cdot 10^{-3}$ & $4.54 \cdot 10^{-3}$ & $4.56 \cdot 10^{-3}$ & $4.48 \cdot 10^{-3}$ \\
+        \hline
+    \end{tabular}
+    \caption[Einfluss der Dimensionierung des PINNs in einem eindimensionalen stationären Fall]{Einfluss der Dimensionierung des PINNs in einem eindimensionalen stationären Fall. Angegeben sind Werte von $\Delta_a$ als $L^2$-Normabstand. Die NNs für $u$ und $f$ wurden vortainiert und in allen Fällen gleich gehalten. }
+    \label{tab:4.3}
+\end{table}
+
+Anhand der Tabelle \ref{tab:4.3} zeichnet es sich heraus, dass die Dimensionierung des PINNs keine tragende Rolle bei der Lösungsgenauigkeit spielt. \\
+
+Abschließend kann gesagt werden, dass die Güte der inversen Lösung stark von der Güte der Interpolierten Funktionen und von der Menge der Trainingsdaten abhängt. Die Interpolation selbst hängt natürlich von der Anzahl der Messdaten ab. Aber selbst bei einer Messdatenanzahl von 11 Punkten, einer PINN Größe von $(3, 20)$ und einer Trainingsmenge von etwa 55500 Punkten kriegt man eine Güte der inversen Lösung von der Größenordnung $10^{-3}$ und das sogar für Verrauschte Daten für $u$ und $f$. \\
+
+Weitere Modellparameter wie Optimierer oder Aktivierungsfunktion wurden konstant gehalten, da ihre systematische Variation den Rechenaufwand unverhältnismäßig erhöht hätte. Ebenso wurden die Gewichte einzelner Verlustterme und Lernraten auf empirisch bewährten Werten belassen, da diese während des gesamten Entwicklungsprozesses systematisch angepasst worden sind.

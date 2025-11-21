@@ -1,0 +1,406 @@
+\chapter{Inverses Problem der Wärmeleitung}
+\label{cha:2}
+
+In diesem Kapitel wird die mathematische Grundlage des Wärmeleitungsproblems hergeleitet und analysiert. Den Ausgangspunkt der Analyse bildet die klassische Wärmeleitungsgleichung, die den zeitlichen Verlauf der Temperaturverteilung in einem Medium beschreibt. Die Herleitung erfolgt aus physikalischen Grundprinzipien wie dem Energieerhaltungssatz und dem Fourier’schen Gesetz. Im Anschluss wird das sogenannte Vorwärtsproblem behandelt, bei dem aus gegebenen Materialeigenschaften, wie die Wärmeleitfähigkeit und äußeren Einflüssen einer Wärmequelle die Temperaturverteilung bestimmt werden kann. Dieses Problem ist gut gestellt und mit klassischen numerischen Methoden wie Finite-Differenzen oder Finite-Elemente zuverlässig lösbar. Im Kontrast dazu steht das inverse Problem, das im dritten Abschnitt behandelt wird. Hier sollen aus gemessenen Temperaturen Rückschlüsse auf unbekannte Materialparameter, wie die Wärmeleitfähigkeit, gezogen werden. Aus der analytisch-formalen Perspektive gesehen handelt es sich um sogenannte schlecht gestellte Probleme, was einen direkten Zugang zur Lösung erschwert oder gar unmöglich macht. Ziel dieses Kapitels ist es, die Herausforderungen und Besonderheiten solcher inverser Wärmeleitungsprobleme theoretisch einzuordnen und die Grundlage für die in den Folgekapiteln entwickelten Lösungsansatz mit einer Methode des maschinellen Lernens zu legen.
+
+\section{Herleitung der Wärmeleitungsgleichung}
+
+Im Allgemeinen beschreibt die Wärmeleitungsgleichung die Ausbreitung der Wärme in einem Medium, welches beispielsweise ein räumlicher Gegenstand sein kann, etwa eine rechteckige Metallplatte. Man stelle sich vor, der Platte wird an einer Stelle Wärme, beispielsweise in Form eines Laserstrahls zugeführt. Folglich sagt unsere alltägliche Intuition, dass die erhöhte Temperatur auch an einer anderen Stelle der Platte zu spüren sein wird. Also man kann sagen, dass die Wärme sich von der erhitzten Stelle zu einer beliebigen auf der Platte ausgebreitet hat, oder sich darüber verteilt hat. Dieser Prozess wird Wärmeleitung genannt und ist im Kapitel \ref{cha:1.1.1} etwas anschaulicher beschrieben.\\
+
+Die Frage nach der Temperaturverteilung in einem Medium kann mit einer Modellierung der physikalischen Prozesse beantwortet werden. Das Modell wird \textit{Wärmeleitungsgleichung} genannt und beruht auf dem Prinzip der \textit{lokalen Bilanzgleichung} für eine Volumendichte einer \textit{extensiven} Größe des gegebenen Systems \cite[S.107]{Haußer-Luchko19}. \\
+
+\begin{figure}[!h]
+	\centering
+	\begin{tikzpicture}		
+		
+		\fill[lightgray] (0,0) ellipse (1.6cm and 1.2cm);	
+		\draw[orange] (0,0) ellipse (1.6cm and 1.2cm);
+		\draw[black](1, -0.7) node [left] {$V$};
+
+        \draw [rotate=-10, xshift=-0.6cm, yshift=0.5cm, ->] [black] (0,-2) -- (0,-1); % j
+		\draw [rotate=-10, xshift=-0.3cm, yshift=0.5cm, ->] [black] (0,-2) -- (0,-1); % j
+		\draw [rotate=-10, xshift=0cm, yshift=0.5cm, ->] [black] (0,-2) -- (0,-1); % j
+		\draw [black] (-0.65, -1.7)  node {$f$};	
+        
+		\draw [rotate=-30, xshift=-0.6cm, yshift=0.5cm, ->] [black] (0,0) -- (0,1); % j
+		\draw [rotate=-30, xshift=-0.3cm, yshift=0.5cm, ->] [black] (0,0) -- (0,1); % j
+		\draw [rotate=-30, xshift=0cm, yshift=0.5cm, ->] [black] (0,0) -- (0,1); % j
+		\draw [black] (0.6, 1.7)  node {$j$};	
+		
+		\draw [rotate=-45, xshift=0.5cm, yshift=1.41cm, ->] [black] (0,0) -- (0,0.5); % v
+		\draw [black] (1.7,0.8)  node {$v$};	
+		\draw [rotate=45, xshift=1.41cm, yshift=-0.6cm, ->] [blue] (0,0) -- (0,0.5); % dS
+		\draw [blue] (1.2, 1.1)  node {$dS$};
+		
+		\draw [gray] (-1.2, 1.1)  node {$dV$};
+		
+		\fill[nearly transparent] (-2,-2) rectangle (2, 2); // Omega
+		\draw[gray](-1.3, -1.3) node [left] {$\Omega$};
+		
+	\end{tikzpicture}	
+	\caption[Schematische Darstellung zur Herleitung der Bilanzgleichung der Wärmeleitung]{Schematische Darstellung zur Herleitung der Bilanzgleichung der Wärmeleitung. Wobei $\Omega$ das Gebiet und $V$ das Teilgebiet eines Mediums, $dV$ Rand (orange) von $V$, $j$ Der Wärmestrom durch $V$, $v \in \R^3$ Normalenvektor an $dV$ und $dS$ Tangente an $dV$ sind.}
+	\label{fig:1.2_1}
+\end{figure}
+
+
+Für den Prozess der Herleitung der Wärmeleitungsgleichung soll die Abbildung \ref{fig:1.2_1} als Gedankenstütze dienen. Betrachtet man nun auf dem Teilstück $V \subset \Omega$ die Energiebilanz (Energieerhaltung) der Wärme in der Zeit, hieße es also:
+
+\begin{center}
+	\begin{minipage}{0.8\textwidth}
+		\textit{Die Gesamtänderung der Wärmeenergie auf $V$ ist gleich der Differenz einfließender zu ausfließender Energiemenge.}
+	\end{minipage}
+\end{center}
+
+Bevor dieser Zusammenhang formal aufgestellt werden kann, bedarf es einer Definition der darin vorkommenden Begrifflichkeiten, die hier ohne physikalische Einheiten betrachtet werden. Nun wird festgehalten:
+
+\begin{Definition}
+	Auf dem Gebiet $\Omega \subset \R^2$ und einem Zeitintervall $T = [t_0, t_1] \subset \R$ seien folgende Abbildungen definiert:
+	\begin{itemize}
+		\item[($\lowroman{1}$)] Die Wärmeenergie $e:\Omega \times T \longrightarrow \R$,
+		\item[($\lowroman{2}$)] Die Wärmequelle $f: \Omega \times T \longrightarrow \R$,
+		\item[($\lowroman{3}$)] Die Temperaturverteilung $u:\Omega \times T \longrightarrow \R$,
+		\item[($\lowroman{4}$)] Der Wärmefluss $j:\Omega \times T \longrightarrow \R^2$.
+	\end{itemize}
+\end{Definition}
+
+Um die Physik zu berücksichtigen müssen gewisse Modellannahmen getroffen werden. In diesem Falle ist es die Energieänderung und das \textit{Fourier'sche Gesetz}, die wie folgt aufgefasst werden können:
+
+\begin{enumerate}	
+	\item Die Energieänderung wird nur durch die Temperaturänderung hervorgerufen, damit gilt folgende Beziehung
+	
+	\begin{align}
+		\frac{\partial e}{\partial t} = \frac{\partial e}{\partial u} \frac{\partial u}{\partial t} = \rho c \frac{\partial u}{\partial t}.
+		\label{equa:2.2.1}
+	\end{align} 
+	
+	Wobei $\rho$ die Dichte und $c$ die spezifische Wärmekapazität bezeichnen.
+	
+	\item Wie der Wärmefluss $j$ und die Temperaturverteilung $u$ von einander abhängen, gibt das \textit{Fourier'sche Gesetz}\footnote{\label{foot:1.2.2} J. B. Fourier, 1768-1830} wieder: \\
+	
+	\begin{center}
+		\begin{minipage}{0.8\textwidth}
+			\textit{Die Wärmeenergie strömt immer von Wärmeren Regionen zu den kälteren. Die Flussrate des Stroms ist proportional zum Temperaturgradienten.} \\
+		\end{minipage}
+	\end{center}
+	
+	Eine gewisse Eigenschaft, dass jedes Material individuell hat, ist die\textit{Wärmeleitfähigkeit} $a$. Sie ordnet jedem Punkt im Körper eine positive Zahl zu, also $a: \Omega \rightarrow \R_+$. Beide Überlegungen führen zu der Beziehung:
+	
+	\begin{align}
+		j = -a \nabla u.
+		\label{equa:2.2.2}
+	\end{align}
+\end{enumerate}
+
+\begin{Bemerkung}
+	Dass die Wärmeleitfähigkeit nur von den Raumkoordinaten abhängt, ist eine vereinfachende Annahme, im Allgemeinen hängt sie noch von der Temperatur $u$ ab.
+\end{Bemerkung}
+
+Wir kehren zurück zu der Energiebilanz. Möchte man die Gesamtänderung der Wärmeenergie durch den Wärmefluss messen, so ist es sinnvoll diesen am Rand $dV$ eines Teilstücks $V \subset \Omega$ in Richtung der Normalen $v$ zu berechnen. Formal kann es mit Hilfe des Skalarprodukts angegeben werden, also $\langle j, v \rangle$ (Abb. \ref{fig:1.2_1}). \\
+
+Nun zur Aufstellung der Wärmeleitungsgleichung, summiert man die Wärmeenergieänderung über alle $V \subset \Omega$ ergibt sich folgender Ausdruck
+
+\begin{align}
+	\frac{\partial}{\partial t} \int\limits_{\Omega} e \mbox{d}x = \int\limits_{\Omega} f \mbox{d}x - \int\limits_{\partial \Omega} \langle j, v \rangle \mbox{d}S.
+	\label{equa:2.2.3}
+\end{align}
+
+Verlangt man, dass die Wärmeenergie eine stetig differenzierbare Funktion ist, also $e \in C^1(\Omega \times T)$, dann kann der Differentialoperator $\frac{\partial}{\partial t}$ unter das Integral in der Gleichung (\ref{equa:2.2.3}) gezogen werden. Mit dem Einsetzen der Gleichungen (\ref{equa:2.2.1}) in die obige (\ref{equa:2.2.3}) bekommt man folgenden Ausdruck 
+
+\begin{align}
+	\int\limits_{\Omega} \rho c \frac{\partial u}{\partial t} \mbox{d}x = \int\limits_{\Omega} f \mbox{d}x - \int\limits_{\partial \Omega} \langle j, v \rangle \mbox{d}S.
+	\label{equa:2.2.4}
+\end{align}
+
+
+Da das Gebiet, auf dem die Temperaturverteilung nicht weiter spezifiziert war, würden die Integrale wegfallen, wenn man das letzte Randintegral in ein Gebietsintegral in (\ref{equa:2.2.4}) umschreiben könnte. An dieser Stelle kann der \textit{Gauß'schen Satz} die nötige Hilfe leisten.
+
+\begin{Definition}
+	\textbf{Der Gauß'sche Satz} \\
+	Sei $\mathcal{M} \subset	\R^n$ kompakt mit abschnittsweise glattem Rand $S = \partial \mathcal{M}$, der Rand ist orientiert durch äußeres Normaleneinheitsvektorfeld $n$. Das Vektorfeld $F$ sei stetig differenzierbar auf einer offenen Menge $\mathcal{K}$ mit $\mathcal{M} \in \mathcal{K}$. Dann gilt
+	\begin{align}
+		\int\limits_{\mathcal{M}} \langle \nabla,F \rangle \mbox{d}V = \int\limits_{\partial \mathcal{M}} \langle F,n \rangle
+		 \mbox{d}S.
+		 \label{equa:2.1.5}
+	\end{align}
+\end{Definition}
+
+Nimmt man an, dass das Gebiet $\Omega$ und der Wärmefluss $j$ so spezifiziert sind, dass sie die Voraussetzungen des Satzes erfüllen, dann folgt 
+
+\begin{align}
+	\int\limits_{\Omega} \rho c \frac{\partial u}{\partial t} \mbox{d}x = \int\limits_{\Omega} f \mbox{d}x - \int\limits_{\Omega} \langle \nabla, j \rangle \mbox{d}x.
+	\label{equa:2.2.6}
+\end{align}
+
+Setzt man die Annahme (\ref{equa:2.2.2}) in (\ref{equa:2.2.6}) ein und lässt die Integrale weg, folgt daraus die besagte Wärmeleitungsgleichung
+
+\begin{align}
+	\rho c \ u_{t} - \langle \nabla, a \nabla u \rangle = f . 	
+	\label{equa:2.2.7}
+\end{align}
+
+Wobei hier der zeitliche Differenzialoperator der Temperatur $\frac{\partial u}{\partial t}$ der Bequemlichkeit halber durch $u_{t}$ ersetzt wurde.  \\
+
+Die Gleichung \ref{equa:2.2.7} beschreibt ein noch unbestimmtes System. Die sogenannten Anfangs- und Randbedingungen würden das Problem mehr spezifizieren. Jedes physikalische System besitzt zu Beginn der Messung oder der Beobachtung einen gewissen Anfangszustand $u_0$. Oft wird die Zeit $t$ zu Beginn der Beobachtung auf den Wert 0 gesetzt, somit erhält man eine Anfangsbedingung.
+
+\begin{align}
+	u(x,0) = u_0(x), \ x \in \Omega.
+	\label{equa:2.1.8}
+\end{align}
+
+Die Randbedingungen geben die Verteilung der gesuchten Größe am Rand $\partial \Omega$ des Gebiets $\Omega$ an. Im Falle der Wärmeleitungsgleichung erhält man also:
+
+\begin{align}
+	u(x,t) = g(x, t), \ x \in \partial \Omega 
+	%\dfrac{\partial}{\partial v} u(x,t) = \alpha(x)[u(x,t) - g(x)], 
+	\label{equa:2.1.9}
+\end{align}   
+
+Nun kann man die Gleichungen \ref{equa:2.2.7}, \ref{equa:2.1.8} und \ref{equa:2.1.9} zusammen in einer Rand- und Anfangswertaufgabe (RAWP) der Wärmeleitung zusammenfassen, also:
+
+\begin{Definition}
+	\textbf{Rand- und Anfangswertaufgabe der Wärmeleitung mit nichtkonstantem Wärmeleitungskoeffizienten $a$.} \\
+	Auf einem Gebiet $\Omega \subset \R^d$, $d=1,2,3$ beschreibt das folgende Modell
+	\begin{align}
+		\begin{array}{llll}
+			\rho c \ u_{t} - \langle \nabla, a \nabla u \rangle & = & f & \\
+			u(x,0) & = & u_0(x), & \ x \in \Omega \\
+			u(x,t) & = & g(x, t), & \ x \in \partial \Omega
+		\end{array}
+		\label{equa:2.1.10}
+	\end{align}
+	die Rand- und Anfangswertaufgabe der Wärmeleitung zur Bestimmung von $u$ für alle $t \in T \subset \R$. 
+	\label{def:2.3}
+\end{Definition}
+
+Die Definition \ref{equa:2.1.10} stellt somit eine partielle Differentialgleichung (pDGL, eng. PDE) zweiter Ordnung mit Nebenbedingungen dar, oder ein \textit{instationäres} Wärmeleitungsproblem. Aus der Theorie der Quadriken geht hervor, dass diese Gleichung einem \textit{parabolischen} Typ entspricht. Die Typisierung der pDGL'n gibt Aufschlüsse über ihre Lösungsmengen und Lösungsansätze. Eben die Theorie über lineare parabolische DGL'n behandelt die Lösungsansätze dieses Problems. \\
+
+Ist die zeitliche Ableitung $u_t = 0$, so spricht man von einer \textit{stationären} Randwertaufgabe, auf einem Gebiet $\Omega \subset \R^d$, $d=1,2,3$ folgende Form annimmt:
+
+\begin{align}
+    \begin{array}{rlll}
+        - \langle \nabla, a \nabla u \rangle & = & f & \\
+        u(x) & = & g(x), & \ x \in \partial \Omega
+    \end{array}
+    \label{equa:2.1.11}
+\end{align}
+
+(\ref{equa:2.1.11}) fällt unter die lineare elliptische Theorie der DGL'n. Im Bezug auf \textit{inverses} Problem der Wärmeleitung im Abschnitt \ref{cha:2.3}, wird diese Gleichung einige Aufschlüsse eben zum inversen Problem liefern. \\
+
+Die oft verbreitete Annahme, dass der Wärmeleitfähigkeit konstant ist, also $a' = 0$, führt auf die Gleichung von der Form:
+
+\begin{align*}
+    \begin{array}{llll}
+          & \rho c \ u_{t} - \langle \nabla, a \nabla u \rangle & & \\
+        = & \rho c \ u_{t} - \nabla a \nabla u - a \Delta u & & \\ 
+        = & \rho c \ u_{t} - a \Delta u  & = & f. \\ 
+    \end{array}
+\end{align*}
+
+Somit vereinfacht sich das Problem ein wenig, zumal die Wärmeleitfähigkeit $a$ nicht im DGL-Operator ist, sondern als Multiplikator auf ihn wirkt. Diese Gleichung wird auch mit den Methoden der elliptischen Theorie behandelt werden.. \\
+
+In beiden Fällen, ob es der \textit{Divergenzoperator} $\langle \nabla, \cdot \nabla \cdot \rangle$ oder der \textit{Laplace-Operator} $\Delta$ ist, wenn die Gleichung nach der Temperaturverteilung $u$ gelöst werden muss, liegen symmetrisch, positiv definite Operatoren vor. Diese sind invertierbar und führen zur Lösung, also der Temperaturverteilung $u$. Diese Art die DGL zu lösen, nennt man auch \textit{Vorwärtsproblem} und ist in der Theorie sehr umfangreich untersucht worden. Eine sehr weitreichende Untersuchung zu diesem Thema ist beispielsweise in \cite{Schweizer18}, in den Kapiteln über lineare Theorie dargestellt.\\
+
+\begin{Bemerkung}
+	Die Materialkonstanten $\rho$ und $c$ werden der Einfachheit halber auf 1 gesetzt. Diese Vereinfachung beeinträchtigt die qualitative Untersuchung des Problems nicht und wird auf diese Weise unten im Text fortgeführt.
+    \label{bem:2}
+\end{Bemerkung}
+
+Im Folgenden wird das Problem (\ref{equa:2.1.10}) näher untersucht. Dabei wird es nicht um den umfangreichen mathematischen Formalismus handeln, vielmehr um das Aufgreifen der Ideen, wie man an dieses Problem praktisch herangehen könnte.
+
+%====================
+% DIREKTES PROBLEM 
+%====================
+
+\section{Vorwärtsproblem der Wärmeleitungsgleichung (WLG)}
+\label{cha:2.2}
+
+Eine etablierte Methode zur numerischen Lösung elliptischer und parabolischer partieller DGL'n ist die Finite-Elemente-Methode (FEM). Dieser Ansatz beruht auf der schwachen Formulierung des zugrunde liegenden Problems, welche ihren Ursprung in der Variationsrechnung hat. Ziel der schwachen Formulierung ist es, die Anforderungen an die Regularität der Lösung zu reduzieren, insbesondere durch die Vermeidung höherer Ableitungen. Im Falle der Wärmeleitungsgleichung (\ref{equa:2.1.10}) betrifft dies den Diffusionsterm $\langle \nabla, a \nabla u \rangle$, der in der klassischen Formulierung die Existenz von zweiten partiellen Ableitungen der Temperaturverteilung $u$ voraussetzt. \\
+
+Formal führt schwache Formulierung zu einer Erweiterung des Lösungsraums: Während die klassische (starke) Formulierung Lösungen in einem Raum wie $C^2(\Omega)$ verlangt, erlaubt die schwache Formulierung Lösungen im Sobolev-Raum $H^1(\Omega)$, also Funktionen mit quadratintegrierbaren ersten Ableitungen. Dies ist eine Verallgemeinerung, auf der numerisch robuste Verfahren wie die FEM anwendbar sind.
+
+\subsection{Schwache Formulierung}
+\label{cha:2.2.1}
+
+Die Variationsformulierung (schwache Form) wird durch Multiplikation der PDE mit einer Testfunktion $v$ und Integration über das Gebiet $\Omega$ hergeleitet. Dieser Schritt erlaubt es, auch Lösungen $u$ zu berücksichtigen, die möglicherweise nicht überall differenzierbar sind. Wendet man das Beschriebene auf die Gleichung \ref{equa:2.1.10} an, so ergibt sich zunächst 
+
+\begin{align}
+    \int\limits_{\Omega} v \frac{\partial u}{\partial t} \mbox{d}x  - \int\limits_{\Omega} v \langle \nabla, a \nabla u \rangle \mbox{d}x  = \int\limits_{\Omega} v f \mbox{d}x .
+    \label{equa:2.11}
+\end{align}
+
+Im nächsten Schritt wird durch die Anwendung des Gaußschen Satzes aus dem Volumenintegral ein Oberflächenintegral umgewandelt:
+
+\begin{align}
+    \int\limits_{\Omega} v \langle \nabla, a \nabla u \rangle \mbox{d}x  = \int\limits_{\partial \Omega} v \langle a \nabla u, \mathbf{n}\rangle \mbox{d} S - \int\limits_{\Omega} \nabla v \cdot ( a \nabla u ) \mbox{d}x .
+    \label{equa:2.12}
+\end{align}
+
+Hier ist $\partial \Omega$ der Rand des Gebiets und $\mathbf{n}$ der nach außen gerichtete Normalenvektor. Verlangt man von der Lösung, dass diese auf dem Rand verschwinden soll (Neumann-Randbedingung), dann fällt das Integral über den Rand $\partial \Omega$ zu Null und man erhält durch das Einsetzen von (\ref{equa:2.12}) in (\ref{equa:2.11}) nun die schwache Formulierung der Wärmeleitungsgleichung
+
+\begin{align}
+    \int\limits_{\Omega} v \frac{\partial u}{\partial t} \, dx + \int\limits_{\Omega} a \langle \nabla u, \nabla v \rangle \mbox{d}x  = \int\limits_{\Omega} v f \mbox{d}x .
+    \label{equa:2.13}
+\end{align}
+
+Die Form (\ref{equa:2.13}) ist die Grundlage für Lösungsverfahren wie FEM. Für die Anwendung des Verfahrens muss im nächsten Schritt eine Raumdiskretisierung stattfinden. In der Praxis kommt oft eine Dreieckdiskretisierung des Gebiets $\Omega$ zum Einsatz. Ist das Problem nicht stationär, so muss die zeitliche Komponente auch diskretisiert werden. Beispielsweise könnte die Gleichung (\ref{equa:2.13}) in jedem diskreten Schritt die folgende Gestalt annehmen 
+
+\begin{align}
+	\int\limits_{\Omega} \frac{u^{n+1} - u^n}{\Delta t} v \, dx + \int\limits_{\Omega} a^{n+1} \nabla u^{n+1} \cdot \nabla v \, dx = \int\limits_{\Omega} v f^{n+1} \, dx.
+    \label{equa:2.14}
+\end{align}
+
+Dabei wurde jeder Zeitschritt $t_{n+1}$ mit dem Backward-Euler-Verfahren approximiert
+
+\begin{align}
+	\frac{\partial u}{\partial t} \approx \frac{u^{n+1} - u^n}{\Delta t}.
+\end{align}
+
+Insgesamt führt dieser Ansatz zu einem System von Gleichungen, das für jeden Zeitschritt numerisch gelöst werden muss. Eine eigenhändige Implementierung des Verfahrens ist unter Umständen sehr aufwändig, jedoch existieren zahlreiche freie und kommerzielle Software-Bibliotheken. Eine dieser etablierten frei verfügbaren Bibliotheken ist \href{https://fenicsproject.org/}{FEniCS} und wird in dieser Arbeit eingesetzt. Wie man die Bibliothek unter Windows benutzen kann ist in dem Abschnitt \ref{cha:fenics} beschrieben. An dieser Stelle soll es nun mit einem konkreten Beispiel implementiert mit FEniCS weiter gehen.
+
+\subsection{Beispiel einer Vorwärtssimulation mit FEniCS}
+\label{cha:2.2.2}
+
+Seien hier die Funktionen (\ref{equa:B_1}) als raumabhängiger Wärmeleitungskoeffizient $a(x)$ und (\ref{equa:B_3}) die Wärmequelle $f(x)$ aus dem stationären eindimensionalen Fall betrachtet. Die Implementierung kann in der Datei \texttt{FEniCS\_1D\_ti.py} eingesehen werden \footnote{Es liegt eine eigene Implementierung vor, da konkret für das hier betrachtetes Problem keine Internetquelle gefunden werden konnte.}. Im Wesentlichen folgt die allgemeine Vorgehensweise diesen vier Schritten:
+
+\begin{enumerate}
+    \item Definiere die Geometrie und die Zeitschritte,
+    \item Definiere die Eingabeparameter, solche wie $a$ und $f$ und die Bedingungen, wie Anfangs- und Randwerte,
+    \item Definiere das Variationsfunktional, hier (\ref{equa:2.14})
+    \item \begin{itemize}
+        \item [$\lowroman{1}$)] Löse das Funktional aus 3 direkt, falls stationäres, oder
+        \item [$\lowroman{2}$)] Löse das Funktional für jeden Zeitschritt $\Delta t$, falls ein instationäres Problem vorliegt.
+    \end{itemize}
+\end{enumerate}
+
+Die Lösung für die eingangs festgelegten Inputs (\ref{equa:B_1}) und (\ref{equa:B_2}) ist in der Abbildung \ref{fig:2.2} zu sehen. Das Intervall $\Omega = [0, 1]$  wurde hier mit 1100 äquidistanten Punkten diskretisiert. \\
+
+\begin{figure}[!h]
+	\centering
+	\includegraphics[width=\textwidth]{images/02/direct_1D_fenics.eps}
+	\caption[Die approximierte Lösung $u_{l}(x)$ der eindimensionalen stationären Wärmeleitungsgleichung (unten), die vorgegebene ortsabhängige Wärmeleitfähigkeit $a(x)$ (oben links) und die ortsabhängige Heizdichte $f(x)$ (oben rechts), gelöst mit der FEniCS-Library]{Es sind abgebildet: Die approximierte Lösung $u_{l}(x)$ der eindimensionalen stationären WLG (\ref{equa:2.1.11}) (unten), die vorgegebene ortsabhängige Wärmeleitfähigkeit $a(x)$ (oben links) und die ortsabhängige Heizdichte $f(x)$ (oben rechts). Das Intervall $\Omega = [0,1]$ wurde mit 1100 Punkten diskretisiert, de Rechenzeit betrug dabei etwa $5.16 s$ und der $L^2$ Normabstand der Lösung zur exakten Funktion ist $\|u(x) - u_l(x)\|_{L^2} = 1.6\cdot 10^{-14}$. Die exakte Funktion wurde der Übersichtlichkeit halber mit 50 Punkten wiedergegeben. Dieses Beispiel wurde mit der FEniCS-Library im Skript \texttt{FEniCS\_1D\_ti.py} gelöst.}
+	\label{fig:2.2}
+\end{figure}
+
+Die Ergebnisse dieses Beispiels sollen als Referenzwerte für spätere Untersuchung dienen. Insbesondere der stationäre Fall für die Gleichungen (\ref{equa:B_2}) und (\ref{equa:B_3}), hier hat man mit einer Gitterauflösung von 1100 Punkten über $\Omega$ eine Rechenzeit von $5.16 s$ und eine Genauigkeit gegenüber der exakten Lösung von $1.6\cdot 10^{-14}$ erzielt. Die entstandenen Ergebnisse können für Testzwecke des inversen Problems, das im nächsten Abschnitt vorgestellt werden soll, benutzt werden. 
+
+%====================
+% INVERSES PROBLEM 
+%====================
+
+\section{Inverses Problem der Wärmeleitung}
+\label{cha:2.3}
+
+Bei der klassischen Lösung des Problems (\ref{def:2.3}) auf einem Gebiet $\Omega \subset \R^n, n = 1, 2$ und über die Zeit $T \subset \R_+$ wird die unbekannte Temperaturverteilung $u:\Omega \times T \longrightarrow \R$ gesucht. Dabei ist davon auszugehen, dass $f: \Omega \times T \longrightarrow \R$ und $a: \Omega \rightarrow \R_+$ bekannt sind. Dieses Vorgehen nennt man das \textit{direkte} Problem, oder \textit{Vorwärtsproblem}. Für die Lösung solcher Probleme gibt es eine Fülle  bewährter Verfahren, zum Beispiel die Finite-Elemente-Methode (Eigenes Beispiel in \ref{cha:2.2.2} oder eine ausführliche theoretische Diskussion in \cite{Arnold_2016}).\\
+
+In der Praxis ist es oft so, dass man gewisse Messwerte vorliegen hat. Messwerte sind die Ergebnisse einer \textit{Ursache} und werden \textit{Wirkungen} genannt. Oft steht die Frage eher so: Welche Ursache hat eine Wirkung hervorgerufen? Konkret hier, am Beispiel der Metallplatte, an die eine Wärmequelle $f$ angesetzt wurde, wird die resultierende Temperaturverteilung $u$ gemessen. Nun kann man sich fragen, welche intrinsischen Eigenschaften der Metallplatte wirkten auf die Wärmequelle $f$, so dass die gemessene Temperaturverteilung $u$ zustande gekommen ist? Die Antwort ist, es sind die physikalischen Eigenschaften der Metallplatte. Im Zusammenhang mit der Wärmeleitung sind es solche wie die Dichte $\rho$, die spezifische Wärmekapazität $c$ und die Wärmeleitfähigkeit $a$. Wenn man die Vereinbarung aus der Bemerkung \ref{bem:2} weiterhin bestehen lässt, bleibt es hier nur die Wärmeleitfähigkeit $a$, die die spezifische Temperaturverteilung $u$ aus der Wärmequelle $f$ verursacht. Die Bestimmung der Wärmeleitfähigkeit $a$ aus einer z.B. durch Messungen  bekannten Temperaturverteilung $u$, wird als \textit{inverses} Problem bezeichnet. Man spricht in diesem Fall auch von dem Problem der Parameteridentifizierung, also von der Bestimmung von Materialeigenschaften wie der Wärmeleitfähigkeit. Eine abstrakte Formulierung, in Anlehnung an \cite[S. 14]{Rieder03}, fasst diesen Zusammenhang folgendermaßen auf: 
+
+\begin{Definition}
+	Ein \textbf{mathematisches Modell} ist eine Abbildung
+	\[A: X \rightarrow Y\]
+	von der Menge der Ursachen (Parameter) $X$ in die Menge der Wirkungen (Daten) $Y$. Als \textbf{direktes Problem} bezeichnet man die Bestimmung der Wirkung $y = A(x)$ bei bekannter Ursache $x$.
+    Im Falle des \textbf{inversen Problems} wird zu einer Wirkung $y \in Y$ die Ursache $x \in X$ gesucht, sodass $Ax = y$ erfüllt ist.
+	\label{def:2.4}
+\end{Definition}
+
+In der Funktionalanalysis werden Werkzeuge bereitgestellt, die es erlauben, Operatorgleichungen zu untersuchen. Das kann insbesondere Informationen zum Verhalten des Operators bei inversen Fragestellungen liefern. Daher soll die DGL der Wärmeleitung aus der Definition \ref{def:2.3} als eine Operatorgleichung aufgefasst werden. Dafür kann die obige Definition \ref{def:2.4} herangezogen werden und man erhält 
+% das \textit{inverse Problem der Wärmeleitung für den Wärmeleitfähigkeit $a$} wie folgt:
+
+\begin{Definition}
+	Sei $\Omega \subset \R^d$, $d=1,2,3$ und $t \in T \subset \R$, zu gegebener Temperaturverteilung $u : \Omega \times T \rightarrow \R$ und bekannter Wärmequelle $f: \Omega \times T \rightarrow \R$ soll die Wärmeleitfähigkeit $a: \Omega \rightarrow \R$ so bestimmt werden, dass das Problem \ref{equa:2.1.10} erfüllt ist. Dieses Vorgehen wird als \textbf{inverse Problem der Wärmeleitung für die ortsabhängige Wärmeleitfähigkeit $a$} bezeichnet.
+	\label{def:2.3}
+\end{Definition}
+
+In der Theorie stellt sich leider heraus, dass alleine die Untersuchung des stationären Problems 
+
+\begin{align}
+    - \langle \nabla, a \nabla u \rangle = f
+	\label{equa:2.2.11}
+\end{align}
+
+recht aufwendig ist. Im Allgemeinen lässt sich die Gleichung (\ref{equa:2.1.11}) in die Theorie der \textit{Parameteridentifizierung in elliptischen Systemen} einordnen. Das heißt, bezogen auf das inverse Problem der Wärmeleitfähigkeit $a$, verantworten die Eigenschaften des Operators  $\langle \nabla, \cdot\nabla \cdot \rangle$ die Lösbarkeit des Problems. Um den Operator in seinem Verhalten bezüglich der Lösung einordnen zu können, wurde in der Theorie der inversen Problemen der Begriff der \textit{Gutgestelltheit} (\textit{\textbf{well-posedness}}) eingeführt, seine Definition lautet (nach \cite[S. 15]{Rieder03}):
+
+\begin{Definition}
+	Sei $A:X \rightarrow Y$ eine Abbildung  zwischen  den  topologischen Räumen $X$ und $Y$.  Das  Problem  $(A, X, Y)$  heißt gut gestellt (well-posed), wenn folgende Eigenschaften erfüllt sind. 
+	\begin{itemize}
+		\item [(a)] Die Gleichung $Ax = y$ hat für jedes $y \in Y$ eine Lösung. 
+		\item [(b)] Diese Lösung ist eindeutig bestimmt. 
+		\item [(c)] Die inverse Abbildung $A^{-1}:Y  \rightarrow X $ ist stetig, d.h. die Lösung $x$ hängt stetig von den Daten $y$ ab (kleine  Störungen in $y$  bewirken kleine Störungen in $x$).  
+	\end{itemize}
+	Ist eine der Bedingungen verletzt, so heißt das Problem schlecht gestellt (ill-posed).
+    \label{def:2.5}
+\end{Definition}
+
+In der Praxis stellt sich leider heraus, dass praktisch alle inverse Probleme schlecht gestellt sind. Und oft ist die Bedingung $(c)$ der obigen Definition verletzt, da inverse Probleme im Zusammenhang mit gemessenen Daten Auftreten und bekannterweise sind diese oft verrauscht. Das hieße, wenn ein Operator ohnehin unstetig ist, wird seine Datenempfindlichkeit durch verrauschte Daten nur noch erhöht. Anschaulich äußert sich die Datenempfindlichkeit dadurch, dass der Graph der Funktion $a$ wellig sein kann und nicht glatt ist. 
+
+\begin{Bemerkung}
+	In einem stationären Fall auf einem Gebiet $\Omega \subset \R$, also $-\langle \nabla, a \nabla u \rangle = f$, existiert keine eindeutige Lösung, wenn $\nabla u(\Omega) = 0$. Das heißt für jedes beliebiges $a$ würde die Gleichung erfüllt sein. Damit ist in der Definition \ref{def:2.5} die Bedingung (a) verletzt, aus der praktischen Sicht hieße es, man hat ein konstante Temperaturverteilung $u$ gemessen.
+    \label{bem:3}
+\end{Bemerkung}
+
+Die unstetige Abhängigkeit von den Daten kann an einem konkreten Beispiel nachvollzogen werden (\cite[S. 334]{Eck}). Auf $\Omega = (0,1)$ soll folgendes Problem 
+
+\begin{align*}
+  \left(a(x)u'(x)\right)' = 0 \ \ \text{für} \ \ x \in \Omega, \ \ u(0) = 0, \ \  u(1) = 1,
+\end{align*}
+    
+ dessen Lösung $u(x) = x$ ist, betrachtet werden. Nun soll ein weiteres Problem mit einer periodischen Wärmeleitfähigkeit 
+
+\begin{align*}
+    a^\varepsilon(x) = a\left(\frac{x}{\varepsilon}\right) \ \ \mbox{mit} \ \ a:\mathbb{R}\rightarrow\mathbb{R} \ \ \text{1-periodisch},
+\end{align*}
+
+mit $\varepsilon = \frac{1}{n}, \ n \in \N$, in Betracht gezogen, also 
+
+\begin{align*}
+    \left(a^\varepsilon(x)u^\varepsilon(x)\right)' = 0 \ \ \mbox{für} \ \  x \in \Omega , \ \  u^\varepsilon(0)=0, \ \ u^\varepsilon(1) = 1.
+\end{align*}
+
+Die Integration der DGL und Berücksichtigung der Randbedingungen führt zum folgenden Ausdruck:
+
+\begin{align*}
+    u^\varepsilon(x) = \frac{\int_0^x\frac{1}{a^\varepsilon(y)}dy}{\int_0^1\frac{1}{a^\varepsilon(y)}dy}
+\end{align*}
+
+Die Integration periodischer Funktionen und Transformation der Variablen erlauben es, den obigen Ausdruck wie folgt umzuschreiben 
+
+\begin{align*}
+    u^\varepsilon(x) = \frac{\int_0^{nx}\frac{1}{a(y)}dy}{n\int_0^{1}\frac{1}{a(y)}dy}.
+\end{align*}
+
+Eine Erweiterung dieses Ausdrucks mit einem Nullterm $x - x = 0$ ergibt 
+
+\begin{align*}
+    \begin{array}{llll}
+        u^\varepsilon(x) & = & \frac{\int_0^{nx}\frac{1}{a(y)}dy}{n\int_0^{1}\frac{1}{a(y)}dy} + (x - x) \\ \\
+        & = & x + \frac{1}{n\int_0^1\frac{1}{a(y)}dy} \left( \int_0^{nx}\frac{1}{a(y)}dy - xn\int_0^1\frac{1}{a(y)}dy \right).
+    \end{array}
+\end{align*}
+
+Man sieht, dass im Grenzwertfall für $\varepsilon \rightarrow 0$, also $n \rightarrow \infty$ konvergiert $u^{\varepsilon} \rightarrow u$ gleichmäßig, weil $\frac{1}{n\int_0^1\frac{1}{a(y)}dy} \rightarrow \infty$ gilt und $\int_0^{nx}\frac{1}{a(y)}dy - xn\int_0^1\frac{1}{a(y)}dy$ beschränkt (\cite[S. 335]{Eck}) \footnote{Die Beschränktheit beruht auf der Periodizität von $a$. Mit der Mittelung $M := \int_0^1 \frac{1}{a(y)}\,dy$ erhält man die Abschätzungen $-1 \leq \lfloor nx \rfloor - nx \leq 0 \;\;\Longrightarrow\;\; |M (\lfloor nx \rfloor - nx)| \leq |M|$ und $\left| \int_0^{nx - \lfloor nx \rfloor} \frac{1}{a
+(y)}\,dy \right| \leq C$ wonach dann gilt: $\left| \int_0^{nx} \frac{1}{a(y)}\,dy - x n \int_0^1 \frac{1}{a(y)}\,dy \right| \leq |M| + C$.} ist. Dieses Verhalten zeigt, dass man für zwei bestimmte Wärmeleitfähigkeiten $a$ und $a^{\varepsilon}$ ein und das selbe $u$ bekommen kann. \\
+
+Die schlechte Gestelltheit des Problems verlangt nach alternativen Ansätzen. Oft ist es so, dass man die Lösung eines nicht invertierbaren Systems durch eine Approximation annähert. In diesem Zusammenhang entstehen sogenannte \textit{Minimierungsaufgaben}, die durch eine Umformulierung des ursprünglichen Problems zustande kommen, ähnlich der schwachen Formulierung aus dem Abschnitt \ref{cha:2.2.1}. Eins solcher Ansätze ist beispielsweise in einer Arbeit von Kueng und Zou \cite{Zou01} \footnote{ In der zitierten Arbeit, wird ausdrücklich gesagt, dass der Operator in der Gleichung \ref{equa:2.2.11} für $a$ schlecht-gestellt ist.} vorgeschlagen. Hier wir folgendes äquivalentes zu \ref{def:2.3} Problem behandelt
+
+\begin{align*}
+    \begin{array}{llll}
+           J(a,u) = \frac{1}{2} \int \limits_{\Omega} |\nabla u - \nabla \tilde{u}|^2\mbox{d}x + \lambda N(a) \\
+           (a,u) \in K \times V \mbox{ und } e(a, u) = 0,
+    \end{array}
+    \label{equa:2.21}
+\end{align*}
+
+das zu minimieren ist. Wobei $u$ die Lösung von (\ref{equa:2.2.11}) und $\tilde{u}$ die Messwerte sind. $\lambda$ ist ein Gewichtsparameter der Regularisierung $N(a)$, die noch neben dem Funktionenraum $V$ zu spezifizieren ist. Allerdings wird hier eine Bedingung an $a$ gestellt, es muss gelten : $K = \{a \in L^1(\Omega) : \ |a| < \infty \ \wedge  \ \forall x \in \Omega: \alpha_1 \leq a(x) \leq \alpha_2 \}$, das heißt $a$ liegt in einem positiven Bereich $0 < \alpha_1 \leq \alpha_2$. $e(a,u)$ ist das Residuum der Gleichung (\ref{equa:2.2.11}), welches in der schwachen Formulierung die Form annimmt :
+
+\begin{align*}
+    (\nabla e(a,u), \nabla v) = \int\limits_{\Omega} \langle a\nabla u, \nabla v \rangle \mbox{d}x  - \int\limits_{\Omega} v f \mbox{d}x \ \mbox{ mit } v \in V.
+\end{align*}
+
+Nach den Vorbereitungen wird gezeigt, dass das \textit{Lagrangefunktional} (erweiterte Lagrange-Methode) die Bedingung $e(a, u) = 0$ aufweicht und die Konvexität des zu minimierenden Ziel-Funktionals verstärkt:
+
+\begin{align*}
+    \mathcal{L}_r(a, u, v) = J(a,u) + (\nabla e(a,u), \nabla v) + \frac{1}{2}\|\nabla e(a,u)\|_{L^2(\Omega)}^{2}
+\end{align*}
+
+Das obere Funktional ist zu minimieren, wobei für die Diskretisierung der schwachen Formulierung der FEM Ansatz gewählt wurde. Dies ist eine sehr grobe Darlegung des klassischen Ansatzes und lässt anmuten, dass dieser ein Feingefühl für Funktionenräume, Normen und Regularisierungstechniken verlangt und dass man bei der Umsetzung gegebenenfalls mit höherem Rechenaufwand zu rechnen hat. \\
+
+In den letzten Jahren hat sich jedoch ein vielversprechender neuer Ansatz herauskristallisiert: die Nutzung moderner Methoden des maschinellen Lernens, insbesondere sogenannter Physics-Informed Neural Networks. Diese kombinieren datengetriebene Modellierung mit physikalischem Vorwissen in Form partieller Differentialgleichungen und eröffnen damit einen alternativen Zugang zur Lösung inverser Probleme. Das folgende Kapitel widmet sich daher der Einführung und Untersuchung dieses Ansatzes bezogen auf das Problem \ref{def:2.3}.

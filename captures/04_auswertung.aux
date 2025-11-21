@@ -1,0 +1,322 @@
+\relax 
+\providecommand{\transparent@use}[1]{}
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {4}Implementierung und Tests}{32}{chapter.4}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{lol}{\addvspace {10\p@ }}
+\newlabel{cha:4}{{4}{32}{Implementierung und Tests}{chapter.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4.1}Architektur}{32}{section.4.1}\protected@file@percent }
+\newlabel{cha:4.1}{{4.1}{32}{Architektur}{section.4.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.1}{\ignorespaces Das separierte Modelltraining des PINNs des inversen Wärmeleitungsproblems für Wärmeleitfähigkeit}}{34}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:4.1}{{4.1}{34}{Das separierte Modelltraining des PINNs des inversen Wärmeleitungsproblems für Wärmeleitfähigkeit}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1.1}Implementierung}{36}{subsection.4.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{Beziehung zwischen DeepXDE, TensorFlow und Keras}{36}{subsection.4.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{Das Framework: InverseHeatSolver}{37}{subsection.4.1.1}\protected@file@percent }
+\newlabel{lst:ihs_dde}{{4.1}{37}{Beispiel einer Initialisierung des InverseHeatSolvers}{lstlisting.4.1}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.1}{\ignorespaces Beispiel einer Initialisierung des InverseHeatSolvers.}}{37}{lstlisting.4.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.2}{\ignorespaces Das UML-Diagramm des InverseHeatSolvers}}{38}{figure.caption.10}\protected@file@percent }
+\newlabel{fig:4.2}{{4.2}{38}{Das UML-Diagramm des InverseHeatSolvers}{figure.caption.10}{}}
+\newlabel{lst:u_model_train}{{4.2}{38}{Einsatz der Interpolator Klasse im InverseHeatSolve}{lstlisting.4.2}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.2}{\ignorespaces Einsatz der Interpolator Klasse im InverseHeatSolve}}{38}{lstlisting.4.2}\protected@file@percent }
+\newlabel{lst:InputAdapter}{{4.3}{40}{Implementierung des InputAdapter zur Steuerung der Input-Dimensionalität des PINNs}{lstlisting.4.3}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.3}{\ignorespaces Implementierung des InputAdapter zur Steuerung der Input-Dimensionalität des PINNs.}}{40}{lstlisting.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4.2}Testergebnisse}{42}{section.4.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.4}{\ignorespaces Konfiguration von TesnsorFlow für eine Parallelisierung.}}{42}{lstlisting.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.1}Die synthetischen Beispiele aus Anhang B}{42}{subsection.4.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{1D zeitunabhängig}{43}{subsection.4.2.1}\protected@file@percent }
+\newlabel{case_1}{{4.2.1}{43}{1D zeitunabhängig}{subsection.4.2.1}{}}
+\newlabel{fig:4.3.a}{{4.3a}{43}{1D zeitunabhängig}{subfigure.4.3.1}{}}
+\newlabel{fig:4.3.b}{{4.3b}{43}{1D zeitunabhängig}{subfigure.4.3.2}{}}
+\newlabel{fig:4.3.c}{{4.3c}{43}{1D zeitunabhängig}{subfigure.4.3.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.3}{\ignorespaces Die Verlustfunktionen des eindimensionalen stationären Falls}}{43}{figure.caption.11}\protected@file@percent }
+\newlabel{fig:4.3}{{4.3}{43}{Die Verlustfunktionen des eindimensionalen stationären Falls}{figure.caption.11}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { $\mathcal {L}_u$ der Interpolation von $u(x)$ für 10000 Iterationen.}}}{43}{subfigure.3.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces { $\mathcal {L}_f$ der Interpolation von $f(x)$ für 15000 Iterationen.}}}{43}{subfigure.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(c)}{\ignorespaces { Lernkurve $\mathcal {L}_{PDE}$ um $a(x)$ zu lernen, 5000 Iterationen.}}}{43}{subfigure.3.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.4}{\ignorespaces Die Lösung des eindimensionalen stationären Problems der inversen Wärmeleitung}}{44}{figure.caption.12}\protected@file@percent }
+\newlabel{fig:4.4}{{4.4}{44}{Die Lösung des eindimensionalen stationären Problems der inversen Wärmeleitung}{figure.caption.12}{}}
+\@writefile{toc}{\contentsline {subsubsection}{1D zeitabhängig}{44}{figure.caption.12}\protected@file@percent }
+\newlabel{case_2}{{4.2.1}{44}{1D zeitabhängig}{figure.caption.12}{}}
+\newlabel{fig:4.5.a}{{4.5a}{45}{1D zeitabhängig}{subfigure.4.5.1}{}}
+\newlabel{fig:4.5.b}{{4.5b}{45}{1D zeitabhängig}{subfigure.4.5.2}{}}
+\newlabel{fig:4.5.c}{{4.5c}{45}{1D zeitabhängig}{subfigure.4.5.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.5}{\ignorespaces Die Verlustfunktionen des eindimensionalen instationären Falls}}{45}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:4.5}{{4.5}{45}{Die Verlustfunktionen des eindimensionalen instationären Falls}{figure.caption.13}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { $\mathcal {L}_u$ der Interpolation von $u(x, t)$ für 20000 Iterationen.}}}{45}{subfigure.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces { $\mathcal {L}_f$ der Interpolation von $f(x,t)$ für 25000 Iterationen.}}}{45}{subfigure.5.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(c)}{\ignorespaces { Lernkurve $\mathcal {L}_{PDE}$ um $a(x)$ zu lernen, 20000 Iterationen.}}}{45}{subfigure.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{2D zeitunabhängig}{45}{figure.caption.14}\protected@file@percent }
+\newlabel{case_3}{{4.2.1}{45}{2D zeitunabhängig}{figure.caption.14}{}}
+\newlabel{fig:4.6.a}{{4.6a}{46}{1D zeitabhängig}{subfigure.4.6.1}{}}
+\newlabel{fig:4.6.b}{{4.6b}{46}{1D zeitabhängig}{subfigure.4.6.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.6}{\ignorespaces Die Lösung des inversen Wärmeleitungsproblems für einen instationären eindimensionalen Fall}}{46}{figure.caption.14}\protected@file@percent }
+\newlabel{fig:4.6}{{4.6}{46}{Die Lösung des inversen Wärmeleitungsproblems für einen instationären eindimensionalen Fall}{figure.caption.14}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { Interpolierten Funktionen für eindimensionalen instationären Fall basierend auf 5500 Messpunkten von $u$ und $f$}}}{46}{subfigure.6.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces { Die Lösung $a_l$ des inversen Wärmeleitungsproblems im eindimensionalen instationären Fall ist mit blau dargestellt. Die exakte Wärmeleitfähigkeit $a$ ist zum Vergleich rot-punktiert abgebildet.}}}{46}{subfigure.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{2D zeitabhängig}{46}{figure.caption.16}\protected@file@percent }
+\newlabel{case_4}{{4.2.1}{46}{2D zeitabhängig}{figure.caption.16}{}}
+\newlabel{fig:4.7.a}{{4.7a}{47}{2D zeitunabhängig}{subfigure.4.7.1}{}}
+\newlabel{fig:4.7.b}{{4.7b}{47}{2D zeitunabhängig}{subfigure.4.7.2}{}}
+\newlabel{fig:4.7.c}{{4.7c}{47}{2D zeitunabhängig}{subfigure.4.7.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.7}{\ignorespaces Die Verlustfunktionen des zweidimensionalen stationären Falls}}{47}{figure.caption.15}\protected@file@percent }
+\newlabel{fig:4.7}{{4.7}{47}{Die Verlustfunktionen des zweidimensionalen stationären Falls}{figure.caption.15}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { $\mathcal {L}_u$ der Interpolation von $u(x, y)$ für 25000 Iterationen.}}}{47}{subfigure.7.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces {$\mathcal {L}_f$ der Interpolation von $f(x,y)$ für 35000 Iterationen.}}}{47}{subfigure.7.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(c)}{\ignorespaces { Lernkurve $\mathcal {L}_{PDE}$ um $a(x, y)$ zu lernen, 25000 Iterationen..}}}{47}{subfigure.7.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.8}{\ignorespaces Lösung des inversen Problems für zweidimensionalen stationären Fall}}{47}{figure.caption.16}\protected@file@percent }
+\newlabel{fig:4.8}{{4.8}{47}{Lösung des inversen Problems für zweidimensionalen stationären Fall}{figure.caption.16}{}}
+\newlabel{fig:4.9.a}{{4.9a}{48}{2D zeitabhängig}{subfigure.4.9.1}{}}
+\newlabel{fig:4.9.b}{{4.9b}{48}{2D zeitabhängig}{subfigure.4.9.2}{}}
+\newlabel{fig:4.9.c}{{4.9c}{48}{2D zeitabhängig}{subfigure.4.9.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.9}{\ignorespaces Die Verlustfunktionen des zweidimensionalen instationären Falls}}{48}{figure.caption.17}\protected@file@percent }
+\newlabel{fig:4.9}{{4.9}{48}{Die Verlustfunktionen des zweidimensionalen instationären Falls}{figure.caption.17}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { Verlustfunktion der Interpolation von $u$ für 35000 Iterationen.}}}{48}{subfigure.9.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces { Verlustfunktion der Interpolation von $f$ für 40000 Iterationen.}}}{48}{subfigure.9.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(c)}{\ignorespaces { Verlustfunktion der Interpolation von $a$ für 10000 Iterationen.}}}{48}{subfigure.9.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.10}{\ignorespaces Lösung des inversen Wärmeleitungsproblems für den zweidimensionalen instationären Fall}}{49}{figure.caption.18}\protected@file@percent }
+\newlabel{fig:4.10}{{4.10}{49}{Lösung des inversen Wärmeleitungsproblems für den zweidimensionalen instationären Fall}{figure.caption.18}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.2}Test an verrauschten Daten}{49}{subsection.4.2.2}\protected@file@percent }
+\newlabel{cha:4.2.2_noisy_data}{{4.2.2}{49}{Test an verrauschten Daten}{subsection.4.2.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.11}{\ignorespaces Beispiel mit verrauschten Daten (eindimensional und zeitabhängig)}}{50}{figure.caption.19}\protected@file@percent }
+\newlabel{fig:4.11}{{4.11}{50}{Beispiel mit verrauschten Daten (eindimensional und zeitabhängig)}{figure.caption.19}{}}
+\newlabel{fig:4.12.a}{{4.12a}{51}{Test an verrauschten Daten}{subfigure.4.12.1}{}}
+\newlabel{fig:4.12.b}{{4.12b}{51}{Test an verrauschten Daten}{subfigure.4.12.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.12}{\ignorespaces Die Lösung des inversen Problems für den eindimensionalen instationären Fall an verrauschten Daten}}{51}{figure.caption.20}\protected@file@percent }
+\newlabel{fig:4.12}{{4.12}{51}{Die Lösung des inversen Problems für den eindimensionalen instationären Fall an verrauschten Daten}{figure.caption.20}{}}
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(a)}{\ignorespaces { Die regressierten Funktionen für eindimensionalen instationären Fall basierend auf 5500 verrauschten Messpunkten von $u$ und $f$}}}{51}{subfigure.12.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {subfigure}{\numberline{(b)}{\ignorespaces { Die zugehörige Lösung $a_l$ (blau) die aus den Daten mit Rauschen rekonstruiert worden gegenüber der exakten Wärmeleitfähigkeit $a$ (rot-punktiert).}}}{51}{subfigure.12.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.3}Hyperparametersuche}{51}{subsection.4.2.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4.1}{\ignorespaces Fehlerwerte der Lösungen für verschieden verrauschte Messdaten in eindimensionalen instationären Fall}}{52}{table.caption.21}\protected@file@percent }
+\newlabel{tab:4.1}{{4.1}{52}{Fehlerwerte der Lösungen für verschieden verrauschte Messdaten in eindimensionalen instationären Fall}{table.caption.21}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4.2}{\ignorespaces Untersuchung des Einflusses der Anzahl von Datenpunkten, 2D, instationär.}}{52}{table.caption.22}\protected@file@percent }
+\newlabel{tab:4.2}{{4.2}{52}{Untersuchung des Einflusses der Anzahl von Datenpunkten, 2D, instationär}{table.caption.22}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4.3}{\ignorespaces Einfluss der Dimensionierung des PINNs in einem eindimensionalen stationären Fall}}{53}{table.caption.23}\protected@file@percent }
+\newlabel{tab:4.3}{{4.3}{53}{Einfluss der Dimensionierung des PINNs in einem eindimensionalen stationären Fall}{table.caption.23}{}}
+\@setckpt{captures/04_auswertung}{
+\setcounter{page}{55}
+\setcounter{equation}{3}
+\setcounter{enumi}{4}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{11}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{4}
+\setcounter{section}{2}
+\setcounter{subsection}{3}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{12}
+\setcounter{table}{3}
+\setcounter{float@type}{64}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{parentequation}{0}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{program}{0}
+\setcounter{lstnumber}{3}
+\setcounter{section@level}{0}
+\setcounter{Item}{10}
+\setcounter{Hfootnote}{11}
+\setcounter{bookmark@seq@number}{0}
+\setcounter{@abgabetag}{21}
+\setcounter{@abgabemonat}{11}
+\setcounter{@abgabejahr}{2025}
+\setcounter{tabx@nest}{0}
+\setcounter{listtotal}{0}
+\setcounter{listcount}{0}
+\setcounter{liststart}{0}
+\setcounter{liststop}{0}
+\setcounter{citecount}{0}
+\setcounter{citetotal}{0}
+\setcounter{multicitecount}{0}
+\setcounter{multicitetotal}{0}
+\setcounter{instcount}{31}
+\setcounter{maxnames}{3}
+\setcounter{minnames}{1}
+\setcounter{maxitems}{3}
+\setcounter{minitems}{1}
+\setcounter{citecounter}{0}
+\setcounter{maxcitecounter}{0}
+\setcounter{savedcitecounter}{0}
+\setcounter{uniquelist}{0}
+\setcounter{uniquename}{0}
+\setcounter{refsection}{0}
+\setcounter{refsegment}{0}
+\setcounter{maxextratitle}{0}
+\setcounter{maxextratitleyear}{0}
+\setcounter{maxextraname}{2}
+\setcounter{maxextradate}{0}
+\setcounter{maxextraalpha}{0}
+\setcounter{abbrvpenalty}{50}
+\setcounter{highnamepenalty}{50}
+\setcounter{lownamepenalty}{25}
+\setcounter{maxparens}{3}
+\setcounter{parenlevel}{0}
+\setcounter{blx@maxsection}{0}
+\setcounter{mincomprange}{10}
+\setcounter{maxcomprange}{100000}
+\setcounter{mincompwidth}{1}
+\setcounter{afterword}{0}
+\setcounter{savedafterword}{0}
+\setcounter{annotator}{0}
+\setcounter{savedannotator}{0}
+\setcounter{author}{0}
+\setcounter{savedauthor}{0}
+\setcounter{bookauthor}{0}
+\setcounter{savedbookauthor}{0}
+\setcounter{commentator}{0}
+\setcounter{savedcommentator}{0}
+\setcounter{editor}{0}
+\setcounter{savededitor}{0}
+\setcounter{editora}{0}
+\setcounter{savededitora}{0}
+\setcounter{editorb}{0}
+\setcounter{savededitorb}{0}
+\setcounter{editorc}{0}
+\setcounter{savededitorc}{0}
+\setcounter{foreword}{0}
+\setcounter{savedforeword}{0}
+\setcounter{holder}{0}
+\setcounter{savedholder}{0}
+\setcounter{introduction}{0}
+\setcounter{savedintroduction}{0}
+\setcounter{namea}{0}
+\setcounter{savednamea}{0}
+\setcounter{nameb}{0}
+\setcounter{savednameb}{0}
+\setcounter{namec}{0}
+\setcounter{savednamec}{0}
+\setcounter{translator}{0}
+\setcounter{savedtranslator}{0}
+\setcounter{shortauthor}{0}
+\setcounter{savedshortauthor}{0}
+\setcounter{shorteditor}{0}
+\setcounter{savedshorteditor}{0}
+\setcounter{labelname}{0}
+\setcounter{savedlabelname}{0}
+\setcounter{institution}{0}
+\setcounter{savedinstitution}{0}
+\setcounter{lista}{0}
+\setcounter{savedlista}{0}
+\setcounter{listb}{0}
+\setcounter{savedlistb}{0}
+\setcounter{listc}{0}
+\setcounter{savedlistc}{0}
+\setcounter{listd}{0}
+\setcounter{savedlistd}{0}
+\setcounter{liste}{0}
+\setcounter{savedliste}{0}
+\setcounter{listf}{0}
+\setcounter{savedlistf}{0}
+\setcounter{location}{0}
+\setcounter{savedlocation}{0}
+\setcounter{organization}{0}
+\setcounter{savedorganization}{0}
+\setcounter{origlocation}{0}
+\setcounter{savedoriglocation}{0}
+\setcounter{origpublisher}{0}
+\setcounter{savedorigpublisher}{0}
+\setcounter{publisher}{0}
+\setcounter{savedpublisher}{0}
+\setcounter{language}{0}
+\setcounter{savedlanguage}{0}
+\setcounter{origlanguage}{0}
+\setcounter{savedoriglanguage}{0}
+\setcounter{pageref}{0}
+\setcounter{savedpageref}{0}
+\setcounter{textcitecount}{0}
+\setcounter{textcitetotal}{0}
+\setcounter{textcitemaxnames}{0}
+\setcounter{biburlbigbreakpenalty}{100}
+\setcounter{biburlbreakpenalty}{200}
+\setcounter{biburlnumpenalty}{0}
+\setcounter{biburlucpenalty}{0}
+\setcounter{biburllcpenalty}{0}
+\setcounter{smartand}{1}
+\setcounter{bbx:relatedcount}{0}
+\setcounter{bbx:relatedtotal}{0}
+\setcounter{cbx@tempcnta}{0}
+\setcounter{cbx@tempcntb}{1}
+\setcounter{cbx@tempcntc}{0}
+\setcounter{cbx@tempcntd}{-1}
+\setcounter{svg@param@lastpage}{0}
+\setcounter{svg@param@currpage}{-1}
+\setcounter{tikzumlPackageLayers}{3}
+\setcounter{tikzumlFragmentLayers}{3}
+\setcounter{tikzumlStateLayers}{3}
+\setcounter{tikzumlComponentLayers}{3}
+\setcounter{tikzumlPackageClassNum}{6}
+\setcounter{tikzumlPackageSubPackageNum}{0}
+\setcounter{tikzumlRelationNum}{1}
+\setcounter{tikzumlNoteNum}{1}
+\setcounter{pos}{0}
+\setcounter{posT}{0}
+\setcounter{posStereo}{0}
+\setcounter{tikzumlPackageLevel}{0}
+\setcounter{tikzumlSystemUseCaseNum}{0}
+\setcounter{tikzumlSystemLevel}{0}
+\setcounter{tikzumlUseCaseNum}{0}
+\setcounter{tikzumlActorNum}{0}
+\setcounter{tikzumlStateJoinNum}{0}
+\setcounter{tikzumlStateDecisionNum}{0}
+\setcounter{tikzumlStateInitialNum}{0}
+\setcounter{tikzumlStateFinalNum}{0}
+\setcounter{tikzumlStateEnterNum}{0}
+\setcounter{tikzumlStateExitNum}{0}
+\setcounter{tikzumlStateEndNum}{0}
+\setcounter{tikzumlStateHistoryNum}{0}
+\setcounter{tikzumlStateDeepHistoryNum}{0}
+\setcounter{tikzumlStateLevel}{0}
+\setcounter{tikzumlStateSubStateNum}{0}
+\setcounter{tikzumlStateText}{0}
+\setcounter{tikzumlObjectNum}{0}
+\setcounter{tikzumlCallLevel}{0}
+\setcounter{tikzumlCallNum}{0}
+\setcounter{tikzumlFragmentLevel}{0}
+\setcounter{tikzumlFragmentLevelNum}{0}
+\setcounter{tikzumlFragmentNum}{0}
+\setcounter{tikzumlFragmentPartNum}{0}
+\setcounter{tikzumlCallStartFragmentNum}{0}
+\setcounter{tikzumlCallEndFragmentNum}{0}
+\setcounter{tikzumlSDNodeNum}{0}
+\setcounter{tikzumlComponentLevel}{0}
+\setcounter{tikzumlComponentSubComponentNum}{0}
+\setcounter{tikzumlConnectorNum}{1}
+\setcounter{nlinenum}{0}
+\setcounter{FancyVerbLine}{0}
+\setcounter{linenumber}{1}
+\setcounter{LN@truepage}{59}
+\setcounter{FancyVerbWriteLine}{0}
+\setcounter{FancyVerbBufferLine}{0}
+\setcounter{FV@TrueTabGroupLevel}{0}
+\setcounter{FV@TrueTabCounter}{0}
+\setcounter{FV@HighlightLinesStart}{0}
+\setcounter{FV@HighlightLinesStop}{0}
+\setcounter{FancyVerbLineBreakLast}{0}
+\setcounter{FV@BreakBufferDepth}{0}
+\setcounter{minted@FancyVerbLineTemp}{0}
+\setcounter{listing}{0}
+\setcounter{KVtest}{0}
+\setcounter{subfigure}{0}
+\setcounter{subfigure@save}{2}
+\setcounter{lofdepth}{1}
+\setcounter{subtable}{0}
+\setcounter{subtable@save}{0}
+\setcounter{lotdepth}{1}
+\setcounter{theorem}{1}
+\setcounter{lemma}{0}
+\setcounter{Definition}{9}
+\setcounter{Bemerkung}{10}
+\setcounter{lstlisting}{4}
+}

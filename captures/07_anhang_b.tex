@@ -1,0 +1,170 @@
+\chapter{Betrachtete Beispiele}
+\label{app:B}
+
+Für die Testszenarien der Implementierung wurden 4. Fälle konstruiert. Es wurden also jeweils ein oder zwei dimensionale Funktionen betrachtet und hinzu deren jeweilige Zeitabhängigkeit. Wobei die Wärmeleitfähigkeit immer als raumabhängig betrachtet wird, also $a: \Omega \rightarrow \R$. Den Ausdruck für $f$ gewinnt man durch Einsetzen von $u$ und $a$ in \ref{equa:2.1.10} und durch das direkte Ausrechnen. Alle Handrechnungen und die dazugehörigen Plots der Funktionsgraphen sind übersichtlich in einem \textit{Jupyter Notebook} \texttt{cases\_and\_plots.ipynb} zusammengefasst.
+
+\begin{enumerate}
+    \item \textbf{Eindimensionaler stationärer Fall:} \\ \label{bsp:1}
+        Auf dem Intervall $\Omega = [0, 1]$ und mit Konstanten $ \sigma = 0.05, \mu = 0.5$ wurden folgende Funktionen definiert:
+        \begin{flalign}
+            & u(x) = x(1 - x) & 
+            \label{equa:B_1}
+        \end{flalign}
+        \begin{flalign}
+            & a(x) = 1 + e^{-\frac{(x - \mu)^2}{2\sigma^2}} &
+            \label{equa:B_2}
+        \end{flalign}
+        \begin{flalign}
+            & f(x) =  2 + \frac{1}{\sigma^{2}}  \left(2\sigma^{2} + (1 - 2x)(x - \mu)\right) e^{-\frac{(x-\mu)^{2}}{2\sigma^{2}}} .&
+            \label{equa:B_3}
+        \end{flalign}
+        Die Grafen der Funktionen (\ref{equa:B_1}) bis (\ref{equa:B_3}) sind in der Abbildung \ref{fig:B_1} zu sehen. \\
+        \begin{figure}[!h]
+        	\centering
+        	\includegraphics[width=\textwidth]{images/anhag_b/case_1.pdf}
+        	\caption{Graphen exakter Funktionen für die Testung des eindimensionalen stationären Falls, Beispiel \ref{bsp:1}.}
+        	\label{fig:B_1}
+        \end{figure}
+        
+    \item \textbf{Eindimensionaler instationärer Fall:} \\
+    \label{bsp:2}
+        Hier wurden selben Parameter $\mu$ und $\sigma$ wie oben  gewählt und der Definitionsbereich als $\Omega \times [t_s, t_e]$ gesetzt. In der Abbildung \ref{fig:B_2} sind die Verläufe folgender Funktionen zu sehen:
+        \begin{flalign}
+            & u(x, t) = x(1 - x)e^{-t} & 
+            \label{equa:B_4}
+        \end{flalign}
+        \begin{flalign}
+            & f(x, t) = e^{-t}\left(\frac{1}{\sigma^{2}}  \left((1 - 2x)(x - \mu) + 2\sigma^{2}\right) e^{-\frac{(x-\mu)^{2}}{2\sigma^{2}}} -x(1 - x) + 2 \right) .&
+            \label{equa:B_5}
+        \end{flalign}
+        \begin{figure}[!h]
+        	\centering
+        	\includegraphics[width=\textwidth]{images/anhag_b/case_2.pdf}
+        	\caption[Testbeispiel 2: Eindimensionaler stationärer Fall]{Exakte Funktionen für das Testbeispiel \ref{bsp:2}: Eindimensionalerinstationären Falls. Man beachte, dass $a(x)$ nicht zeitabhängig ist und daher auf der $t$-Achse konstant ist.}
+        	\label{fig:B_2}
+        \end{figure}
+    \item \textbf{Zweidimensionaler stationärer Fall:} \\
+    \label{bsp:3}
+        Dieser Fall ist auf der Menge $I = [0, 1]\times [0,1]$ mit entsprechenden Parametern $ \sigma = 0.05, \quad \mu_x = 0.5, \quad \mu_y = 0.5$ definiert. In diesem und im letzten Fall gilt für die Wärmeleitfähigkeit natürlich eine Anpassung $a:I \rightarrow \R$.
+        
+        \begin{flalign}
+            & u(x,y) = \sin (\pi x) \sin(\pi y) &
+            \label{equa:B_6}
+        \end{flalign}
+
+        \begin{flalign}
+            & a(x,y) = 1 + e^{-\frac{(x - \mu_x)^2 + (y - \mu_y)^2}{2\sigma^2}} &
+            \label{equa:B_7}
+        \end{flalign}
+        
+        \begin{flalign}
+            & \begin{array}{llll}
+                f(x,y) & = & \frac{\pi}{\sigma^2 } \left((x - {\mu_x}) \cos(\pi x) \sin(\pi y) + (y - {\mu_y})\sin(\pi x)\cos(\pi y) \right. \\
+                & & \left. +  2\pi{\sigma}^{2}\sin(\pi x)\sin(\pi y) \right) e^{-\frac{(x - \mu_x)^2 + (y - \mu_y)^2}{2\sigma^2}} + 2\pi^2\sin(\pi x) \sin(\pi y)
+             \end{array} &
+            \label{equa:B_8}
+        \end{flalign}
+
+        \begin{figure}[!h]
+        	\centering
+        	\includegraphics[width=\textwidth]{images/anhag_b/case_3.pdf}
+        	\caption{Graphen exakter Funktionen für die Testung des zweidimensionalen stationären Falls des Beispiels \ref{bsp:3}.}
+        	\label{fig:B_3}
+        \end{figure}
+        
+    \item \textbf{Zweidimensionaler instationärer Fall:} \\
+    \label{bsp:4}
+    Hier sind die Parameter $\sigma, \ \mu_x, \ \mu_y$ wie im 3. Fall geblieben, nur der Definitionsbereich wurde auf $I \times [t_s, t_e]$ angepasst.
+        \begin{flalign}
+            & u(x,y, t) = e^{-t}\sin (\pi x) \sin(\pi y) &
+            \label{equa:B_9}
+        \end{flalign}
+  
+        \begin{flalign} 
+            & \begin{array}{llll}
+                f(x,y, t) & = & e^{-t} \left( \frac{\pi}{\sigma^2 } \left((x - {\mu_x}) \cos(\pi x) \sin(\pi y) + (y - {\mu_y})\sin(\pi x)\cos(\pi y) \right.  \right.\\
+                & & \left. \left. + 2\pi{\sigma}^{2}\sin(\pi x)\sin(\pi y) \right) e^{-\frac{(x - \mu_x)^2 + (y - \mu_y)^2}{2\sigma^2}} + (2\pi^2 - 1) \sin(\pi x) \sin(\pi y) \right) 
+            \end{array} & 
+            \label{equa:B_10}
+        \end{flalign}
+
+        Eine Abbildung der Funktionen (\ref{equa:B_9}) und (\ref{equa:B_10}) ist insofern nicht notwendig, dass sie dieselbe Form wie in der Abbildung \ref{fig:B_3} haben und mit der fortschreitender zeitlichen Komponente abklingen.
+    
+\end{enumerate}
+
+%\begin{Definition}
+%	\textbf{Kompakte Menge} \\
+%	$\R^n$ ist metrischer Raum. Wenn es für jede \textbf{offene Überdeckung} von $A \subset \R^n$, eine endliche Überdeckung gibt, also 
+%	\begin{eqnarray*}
+%		A \subset \bigcup\limits_{i \in I} U_i, \ \ \mbox{mit endlichem} \ I
+%	\end{eqnarray*} 			
+%\end{Definition}
+%\begin{Definition}
+%	\textbf{Glatter Rand} \\
+%	Sei $A \in \R^n$ kompakt, $A$ hat einen glatten Rand, wenn es zu jeden Punkt $x \in \partial A$ eine offene Umgebung $U \subseteq \R^n$ und $\psi : U \rightarrow \R, \ \psi \in C^n$ so gibt, dass 
+%	\begin{itemize}
+%		\item [(a)] $A \cap U = \{x \in U : \ \psi(x) \leq 0 \}$ 
+%		\item [(b)] $\forall x \in U : \psi'(x) \neq 0$
+%	\end{itemize}
+%	gilt.
+%\end{Definition}		
+
+
+%\begin{Definition}
+%	Ein \textbf{Hilbertraum} ist ein vollständiger, reeller oder komplexer Vektorraum \( H \), der mit einem Skalarprodukt
+%	\begin{eqnarray*}
+%		\langle \cdot, \cdot \rangle : H \times H \to \mathbb{K} \quad (\mathbb{K} = \mathbb{R} \text{ oder } \mathbb{C})
+%	\end{eqnarray*}
+%	ausgestattet ist, so dass die durch
+%	\begin{eqnarray*}
+%		\| u \| := \sqrt{\langle u, u \rangle}	
+%	\end{eqnarray*}
+%	definierte Norm \( \| \cdot \| \) den Raum zu einem normierten Raum macht und \( H \) bezüglich dieser Norm vollständig ist, d.\,h. jede Cauchy-Folge in \( H \) konvergiert gegen ein Element in \( H \).
+%	
+%	\textbf{Vollständigkeit:} Für jede Folge \( (u_n) \subset H \) mit
+%	\begin{eqnarray*}
+%		\forall \varepsilon > 0 \; \exists N \in \mathbb{N} \; \forall m,n \ge N: \; \|u_n - u_m\| < \varepsilon,
+%	\end{eqnarray*}
+%	existiert ein \( u \in H \), sodass \( \|u_n - u\| \to 0 \) für \( n \to \infty \).
+%	
+%\end{Definition}
+
+
+%\begin{Definition} Hilbertraum $L^2$
+%	
+%	Sei \((\Omega, \mathcal{F}, \mu)\) ein Maßraum. Dann ist der Raum
+%	\begin{align*}
+%		L^2(\Omega) := \left\{ f : \Omega \rightarrow \mathbb{C} \ \middle|\ \int_\Omega |f(x)|^2 \, d\mu(x) < \infty \right\}
+%	\end{align*}
+%	der Raum der quadratintegrierbaren Funktionen auf \(\Omega\). 
+%	
+%	\vspace{1em}
+%	
+%	Er ist ein \textbf{Hilbertraum} mit dem inneren Produkt
+%	\begin{align*}
+%		\langle f, g \rangle := \int_\Omega f(x) \overline{g(x)} \, d\mu(x),
+%	\end{align*}
+%	wobei \(\overline{g(x)}\) die komplexe Konjugation von \(g(x)\) bezeichnet.
+%	
+%	\vspace{1em}
+%	
+%	Die induzierte Norm ist die sogenannte \(L^2\)-Norm:
+%	\begin{align*}
+%		\|f\|_{L^2} := \left( \int_\Omega |f(x)|^2 \, d\mu(x) \right)^{1/2}.
+%	\end{align*}
+%	
+%\end{Definition}
+%
+%
+%\begin{Definition}
+%	\begin{align*}
+%		A =
+%		\begin{pmatrix}
+%			\phi_{10} u^{xx}_{00} + \phi'_{10} u^x_{00} & \cdots & \phi_{k0} u^{xx}_{00} + \phi'_{k0} u^x_{00}  & \cdots & \\
+%			\vdots & \ddots & \vdots \\
+%			\phi_{1i} u^{xx}_{ij} + \phi'_{1i} u^x_{ij} & \cdots & \phi_{ki} u^{xx}_{ij} + \phi'_{ki} u^x_{ij}  & \cdots &\\
+%			\vdots & \ddots & \vdots \\
+%			\phi_{1 n-1} u^{xx}_{n-1m-1} + \phi'_{1n-1} u^x_{n-1m-1} & \cdots & \phi_{kn-1} u^{xx}_{n-1m-1} + \phi'_{kn-1} u^x_{n-1m-1}  & \cdots &
+%		\end{pmatrix}
+%	\end{align*}
+%\end{Definition}
